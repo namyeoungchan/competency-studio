@@ -1,0 +1,83 @@
+name: Project intake
+on:
+  pull_request:
+    paths: ['docs/intake/**', 'scripts/intake*', 'scripts/pm*', 'docs/templates/**', '.github/workflows/project-intake.yml']
+  push:
+    branches: [main]
+    paths: ['docs/intake/**', 'scripts/intake*', 'scripts/pm*', 'docs/templates/**', '.github/workflows/project-intake.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  drafts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Generate project drafts
+        run: |
+          python3 -m venv "$RUNNER_TEMP/intake"
+          "$RUNNER_TEMP/intake/bin/pip" install -r scripts/intake-requirements.txt
+          "$RUNNER_TEMP/intake/bin/python" scripts/intake.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: project-intake-drafts
+          path: release/intake/
+          if-no-files-found: ignore
+  propose:
+    needs: drafts
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.MOCO_INTAKE_PR == 'true'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: moco-intake-proposals
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: hashFiles('docs/intake/*/*') != ''
+        with:
+          name: project-intake-drafts
+          path: release/intake
+      - name: Open baseline review for each new project
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for src in release/intake/*/docs/projects/*; do
+            id=$(basename "$src")
+            [[ "$id" =~ ^[a-z][a-z0-9-]{0,39}$ ]]
+            git fetch origin main
+            git switch --detach origin/main
+            dst="docs/projects/$id"
+            [[ ! -e "$dst" ]] || continue
+            git diff --quiet "$GITHUB_SHA" origin/main -- "docs/intake/$id" scripts docs/templates || continue
+            revision=$(git ls-tree -r "$GITHUB_SHA" -- "docs/intake/$id" scripts/intake.py scripts/pm.py scripts/pm_export.py docs/templates | sha256sum)
+            branch="intake/$id-${revision:0:12}"
+            pr=$(gh pr list --state all --head "$branch" --json number --jq '.[0].number // empty')
+            [[ -z "$pr" ]] || continue
+            git switch -c "$branch"
+            cp -R "$src" "$dst"
+            python3 - "$dst/plan.json" <<'PY'
+          import json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          plan = json.loads(path.read_text())
+          plan["sync"] = True
+          path.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
+          PY
+            git add -- "$dst"
+            git commit -m "docs: propose project baseline for $id"
+            if ! git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+              git push origin "HEAD:refs/heads/$branch"
+            fi
+            gh pr create --draft --base main --head "$branch" --title "프로젝트 기준선 검토 · $id" --body "INTAKE.md의 금액·납기와 제외 범위를 확인하고 plan.json의 작업·일정을 검토하세요. 병합하면 GitHub 이슈와 마일스톤 동기화가 시작됩니다."
+          done

@@ -1,0 +1,28 @@
+name: 리스크 등록
+description: 리스크 등록을 프로젝트 계획과 연결합니다.
+title: '[리스크 등록] '
+body:
+- type: textarea
+  id: field0
+  attributes:
+    label: 프로젝트 ID · WBS ID
+  validations:
+    required: true
+- type: textarea
+  id: field1
+  attributes:
+    label: 원인·잠재 사건·영향
+  validations:
+    required: true
+- type: textarea
+  id: field2
+  attributes:
+    label: 발생 가능성·영향도·발동 조건
+  validations:
+    required: true
+- type: textarea
+  id: field3
+  attributes:
+    label: 대응 전략·소유자·재검토일
+  validations:
+    required: true

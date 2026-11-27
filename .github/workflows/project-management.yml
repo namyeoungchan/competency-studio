@@ -1,0 +1,61 @@
+name: Project management
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    name: moco-pm-check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: python3 scripts/pm.py check
+      - name: Verify generated WBS and deliverable files
+        run: |
+          python3 scripts/pm.py render
+          changes=$(git status --porcelain --untracked-files=all -- docs/projects)
+          if [[ -n "$changes" ]]; then
+            echo "$changes"
+            echo "Run python3 scripts/pm.py render and commit the generated files."
+            exit 1
+          fi
+  export:
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/pm-export"
+          "$RUNNER_TEMP/pm-export/bin/pip" install -r scripts/pm-export-requirements.txt
+          "$RUNNER_TEMP/pm-export/bin/python" scripts/pm_export.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: project-deliverables
+          path: release/pm/
+          if-no-files-found: error
+  sync:
+    needs: check
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: moco-pm-sync
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          ref: main
+      - run: python3 scripts/pm.py sync --repo "$GITHUB_REPOSITORY" --apply
+        env:
+          GH_TOKEN: ${{ github.token }}

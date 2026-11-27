@@ -1,0 +1,164 @@
+{
+  "sync": false,
+  "phases": [
+    {
+      "id": "initiation",
+      "name": "착수",
+      "due": "2026-12-07",
+      "gate": "스폰서가 목표·범위·권한과 성공 지표를 승인한다.",
+      "tasks": [
+        {
+          "id": "charter",
+          "title": "프로젝트 헌장",
+          "owner": "PM",
+          "after": [],
+          "start": "2026-12-01",
+          "due": "2026-12-07",
+          "template": "charter",
+          "accept": "스폰서, 사업 목표, 범위 경계와 측정 가능한 성공 조건을 합의한다."
+        },
+        {
+          "id": "stakeholders",
+          "title": "이해관계자·의사소통 대장",
+          "owner": "PM",
+          "after": [],
+          "start": "2026-12-01",
+          "due": "2026-12-07",
+          "template": "stakeholders",
+          "accept": "고객 검수권자와 운영 책임자별 소통 주기와 채널을 확인한다."
+        }
+      ]
+    },
+    {
+      "id": "planning",
+      "name": "계획·분석",
+      "due": "2026-12-14",
+      "gate": "PM과 고객 검수자가 범위·일정·예산 기준선을 합의한다.",
+      "tasks": [
+        {
+          "id": "scope",
+          "title": "요구사항 추적표",
+          "owner": "업무 분석 담당",
+          "after": [
+            "charter",
+            "stakeholders"
+          ],
+          "start": "2026-12-08",
+          "due": "2026-12-14",
+          "template": "scope",
+          "accept": "각 요구사항이 WBS와 인수 조건에 연결된다."
+        },
+        {
+          "id": "baseline",
+          "title": "일정·예산·자원 기준선",
+          "owner": "PM",
+          "after": [
+            "charter",
+            "stakeholders"
+          ],
+          "start": "2026-12-08",
+          "due": "2026-12-14",
+          "template": "baseline",
+          "accept": "WBS 일정, 역할별 가용량, 계획 원가와 변경 승인 기준을 합의한다."
+        },
+        {
+          "id": "risk",
+          "title": "리스크·이슈 대장",
+          "owner": "PM",
+          "after": [
+            "charter",
+            "stakeholders"
+          ],
+          "start": "2026-12-08",
+          "due": "2026-12-14",
+          "template": "risk",
+          "accept": "상위 리스크별 소유자, 발동 조건과 대응 기한을 정한다."
+        }
+      ]
+    },
+    {
+      "id": "design",
+      "name": "설계",
+      "due": "2026-12-21",
+      "gate": "기술 책임자가 요구사항과 설계의 대응 관계를 검토한다.",
+      "tasks": [
+        {
+          "id": "architecture",
+          "title": "설계서·결정 기록",
+          "owner": "기술 책임자",
+          "after": [
+            "scope",
+            "baseline",
+            "risk"
+          ],
+          "start": "2026-12-15",
+          "due": "2026-12-21",
+          "template": "architecture",
+          "accept": "핵심 API, 데이터 경계와 설계 결정의 근거를 검토한다."
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "name": "구현",
+      "due": "2026-12-28",
+      "gate": "팀이 작업 패키지별 구현 및 검증 증적을 연결한다.",
+      "tasks": [
+        {
+          "id": "implementation",
+          "title": "구현·통합 기록",
+          "owner": "개발 담당",
+          "after": [
+            "architecture"
+          ],
+          "start": "2026-12-22",
+          "due": "2026-12-28",
+          "template": "implementation",
+          "accept": "요구별 PR과 CI 결과를 연결하고 통합 오류의 처리 상태를 확인한다."
+        }
+      ]
+    },
+    {
+      "id": "acceptance",
+      "name": "검증·검수",
+      "due": "2027-01-04",
+      "gate": "고객 검수자가 UAT 결과와 잔여 결함의 수용 여부를 기록한다.",
+      "tasks": [
+        {
+          "id": "uat",
+          "title": "UAT 결과·검수 확인서",
+          "owner": "고객 검수자",
+          "after": [
+            "implementation"
+          ],
+          "start": "2026-12-29",
+          "due": "2027-01-04",
+          "template": "uat",
+          "accept": "시나리오별 증적과 잔여 결함을 검토하고 검수 결정을 기록한다."
+        }
+      ]
+    },
+    {
+      "id": "closure",
+      "name": "이관·종료",
+      "due": "2027-01-11",
+      "gate": "운영 담당자가 이관을 확인하고 스폰서가 종료를 승인한다.",
+      "tasks": [
+        {
+          "id": "handover",
+          "title": "운영 이관·종료 보고서",
+          "owner": "운영 담당",
+          "after": [
+            "uat"
+          ],
+          "start": "2027-01-05",
+          "due": "2027-01-11",
+          "template": "handover",
+          "accept": "운영자가 배포·복구 절차, 권한과 지원 창구를 확인한다."
+        }
+      ]
+    }
+  ],
+  "id": "studio-demo",
+  "name": "역량 스튜디오 · 예시"
+}

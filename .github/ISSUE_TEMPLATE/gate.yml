@@ -1,0 +1,28 @@
+name: 단계 종료 승인
+description: 단계 종료 승인을 프로젝트 계획과 연결합니다.
+title: '[단계 종료 승인] '
+body:
+- type: textarea
+  id: field0
+  attributes:
+    label: 프로젝트 ID · 단계 ID
+  validations:
+    required: true
+- type: textarea
+  id: field1
+  attributes:
+    label: 산출물·검수 증적 링크
+  validations:
+    required: true
+- type: textarea
+  id: field2
+  attributes:
+    label: 미결 항목·수용자·기한
+  validations:
+    required: true
+- type: textarea
+  id: field3
+  attributes:
+    label: 승인 권한자·요청 결정
+  validations:
+    required: true

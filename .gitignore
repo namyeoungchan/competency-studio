@@ -1,0 +1,12 @@
+# 에디터
+.idea/
+.vscode/
+.DS_Store
+
+# 생성물 (scripts/package, scripts/pm_export.py 출력)
+/release/
+
+# Python
+__pycache__/
+*.pyc
+.venv*/

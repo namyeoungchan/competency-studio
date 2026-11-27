@@ -1,0 +1,28 @@
+name: 작업 요청
+description: 작업 요청을 프로젝트 계획과 연결합니다.
+title: '[작업 요청] '
+body:
+- type: textarea
+  id: field0
+  attributes:
+    label: 프로젝트 ID · WBS ID
+  validations:
+    required: true
+- type: textarea
+  id: field1
+  attributes:
+    label: 목표와 작업 범위
+  validations:
+    required: true
+- type: textarea
+  id: field2
+  attributes:
+    label: 산출물과 검수 기준
+  validations:
+    required: true
+- type: textarea
+  id: field3
+  attributes:
+    label: 담당·기한·선행 작업
+  validations:
+    required: true

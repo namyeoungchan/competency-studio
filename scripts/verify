@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 scripts/policy.py
+[[ "$(node -p 'process.versions.node')" == "$(cat .node-version)" ]] || { echo "Install Node $(cat .node-version)" >&2; exit 1; }
+java_major=$(java -XshowSettings:properties -version 2>&1 | awk '/java.specification.version =/ {print $3}')
+[[ "$java_major" == 21 ]] || { echo "Set JAVA_HOME and PATH to JDK 21" >&2; exit 1; }
+(cd backend && ./gradlew --no-daemon clean check bootJar)
+(cd frontend && npm ci && npm run format:check && npm run lint && npm run typecheck && CI=true npm test && npm run build)

@@ -1,0 +1,28 @@
+name: 결함·현안
+description: 결함·현안을 프로젝트 계획과 연결합니다.
+title: '[결함·현안] '
+body:
+- type: textarea
+  id: field0
+  attributes:
+    label: 프로젝트 ID · WBS ID
+  validations:
+    required: true
+- type: textarea
+  id: field1
+  attributes:
+    label: 기대 동작과 관측 결과
+  validations:
+    required: true
+- type: textarea
+  id: field2
+  attributes:
+    label: 영향·우선순위·증적
+  validations:
+    required: true
+- type: textarea
+  id: field3
+  attributes:
+    label: 조치 담당·기한·종료 기준
+  validations:
+    required: true

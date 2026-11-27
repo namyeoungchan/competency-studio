@@ -1,0 +1,16 @@
+// Merge these declarations into backend/build.gradle.kts.
+plugins {
+    java
+    checkstyle
+}
+java.toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+dependencyLocking {
+    lockAllConfigurations()
+    lockMode.set(LockMode.STRICT)
+}
+checkstyle {
+    toolVersion = "10.21.4"
+    configFile = file("../policy/checkstyle.xml")
+    maxWarnings = 0
+}
+tasks.test { useJUnitPlatform() }
