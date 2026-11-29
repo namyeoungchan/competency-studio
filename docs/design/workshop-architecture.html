@@ -54,6 +54,17 @@
   .formula .ex { color: var(--line); font-size: 8.5pt; }
   .recon { border: 1.5px solid var(--amber); border-radius: 6px; padding: 2.6mm 4mm; margin-top: 3.5mm; font-size: 8.8pt; line-height: 1.5; }
   .recon b { color: var(--red); }
+
+  /* page 4 */
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5mm; margin-bottom: 4mm; }
+  .fs { position: relative; background: var(--pale); border-radius: 6px; padding: 2.6mm 3mm; font-size: 8.8pt; line-height: 1.45; }
+  .fs b { display: block; color: var(--deep); font-size: 10pt; margin-bottom: 0.8mm; }
+  .fs.hot { background: var(--teal); color: var(--white); }
+  .fs.hot b { color: var(--white); }
+  .fs:not(:last-child)::after { content: "›"; position: absolute; right: -4.2mm; top: 50%; transform: translateY(-55%); color: var(--mint); font-size: 18pt; font-weight: 700; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .grid4 table { font-size: 8.3pt; }
+  .grid4 td:first-child { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -65,7 +76,7 @@
       <h1>전체 구성도</h1>
       <div class="sub">역량·스킬 모델링 스튜디오 · 서버 1대를 워크숍 일정에 맞춰 켜고 끄는 구조</div>
     </div>
-    <div class="tag">1 / 3</div>
+    <div class="tag">1 / 4</div>
   </header>
   <div class="body">
   <svg viewBox="0 0 1100 520" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
@@ -216,7 +227,7 @@
       <h1>워크숍 한 회차의 수명주기</h1>
       <div class="sub">일정 PR 하나로 서버 가동부터 정산·중지까지 자동으로 진행합니다</div>
     </div>
-    <div class="tag">2 / 3</div>
+    <div class="tag">2 / 4</div>
   </header>
   <div class="body">
     <div class="lanes">
@@ -238,7 +249,7 @@
       <div class="cell"><div class="chip">일정 검증 — 회차 겹침·예산 누락 차단</div></div>
       <div class="cell"><div class="chip hot">시작 하루 전 감지 → resume</div><div class="chip">health check · 스모크 → 알림</div></div>
       <div class="cell"><div class="chip">매시간 가동·예산 소진률 확인</div></div>
-      <div class="cell"><div class="chip hot">CSV 백업 → suspend 호출</div></div>
+      <div class="cell"><div class="chip hot">CSV 백업 → 진행 중 회차 없으면 suspend</div></div>
       <div class="cell"><div class="chip">Analytics API ↔ 참가자 합계 대조</div></div>
 
       <div class="lane-h">Render</div>
@@ -265,7 +276,7 @@
   </div>
   <div class="notes">
     <div class="note"><b>cron 지연 대비</b>GitHub 예약 실행은 늦어지거나 빠질 수 있어 하루 전에 가동하고, health check 실패 시 알림과 수동 실행(workflow_dispatch)으로 복구합니다.</div>
-    <div class="note"><b>멱등 실행</b>매시간 같은 판단을 반복해도 결과가 같도록, 워크숍 상태(대기·오픈·종료·정산)를 앱에 저장하고 상태가 바뀔 때만 호출합니다.</div>
+    <div class="note"><b>여러 회차 동시 진행</b>워크숍 상태(대기·오픈·종료·정산)를 앱에 저장하고 상태가 바뀔 때만 호출합니다. 다른 회차가 진행 중이면 suspend하지 않고, 배포 동결은 진행 기간을 합친 구간에 적용합니다.</div>
     <div class="note"><b>참가 코드</b>레포에는 일정·인원·예산만 둡니다. 코드는 앱이 발급하고, 실명 대응표는 고객사만 보관합니다.</div>
   </div>
   <footer><span>moco · 워크숍 운영 아키텍처 초안 · 2026-11-29</span><span>Render API · GitHub Actions · Anthropic API</span></footer>
@@ -278,7 +289,7 @@
       <h1>참가자별 사용량·요금 산정</h1>
       <div class="sub">Anthropic은 우리 참가자를 모르므로, 앱이 호출마다 기록하고 Anthropic 청구 데이터로 검증합니다</div>
     </div>
-    <div class="tag">3 / 3</div>
+    <div class="tag">3 / 4</div>
   </header>
   <div class="body">
     <div class="two">
@@ -294,7 +305,7 @@
         <h2>사용량 레코드</h2>
         <table>
           <tr><th>필드</th><th>예시</th><th>출처</th></tr>
-          <tr><td>고객사 · 워크숍 · 일차</td><td>acme · ws-2027-01 · 2</td><td>앱</td></tr>
+          <tr><td>워크숍 · 일차 · 앱</td><td>ws-2027-01 · 2 · survey-v3</td><td>세션·SDK</td></tr>
           <tr><td>참가 코드</td><td>P-017</td><td>세션</td></tr>
           <tr><td>모델</td><td>claude-sonnet-5-5</td><td>응답</td></tr>
           <tr><td>입력 · 출력 토큰</td><td>20,000 · 4,000</td><td>응답 <code>usage</code></td></tr>
@@ -317,5 +328,81 @@
   <footer><span>moco · 워크숍 운영 아키텍처 초안 · 2026-11-29</span><span>단가·API 사양은 구현 시점의 공식 문서로 재확인</span></footer>
 </section>
 
+
+<!-- ============ PAGE 4 ============ -->
+<section class="page">
+  <header>
+    <div>
+      <h1>워크숍 앱 업로드·실행</h1>
+      <div class="sub">관리자가 외부 도구로 만든 설문·투표·AI 실습 화면을 정적 앱으로 받아, 격리된 출처에서 SDK로만 실행합니다</div>
+    </div>
+    <div class="tag">4 / 4</div>
+  </header>
+  <div class="body">
+    <div class="flow">
+      <div class="fs"><b>① 외부에서 제작</b>claude.ai 등에서 바이브 코딩. SDK 사용 안내문을 프롬프트에 붙여 넣음</div>
+      <div class="fs"><b>② 업로드</b>관리자 화면에 HTML 또는 zip. 워크숍 단위로 저장</div>
+      <div class="fs hot"><b>③ 자동 검사</b>정적 파일만 · 허용 CDN · 키·외부 AI 주소 금지 · 개인정보 입력란 차단</div>
+      <div class="fs"><b>④ 미리보기</b>테스트 참가 코드로 실행. AI 호출은 워크숍 운영비로 집계</div>
+      <div class="fs"><b>⑤ 승인·게시</b>버전 고정 URL. 수정은 새 버전, 이전 버전으로 되돌리기</div>
+    </div>
+    <div class="grid4">
+      <div>
+        <h2>실행 격리</h2>
+        <svg viewBox="0 0 560 330" width="100%">
+          <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0F6E6A"/></marker></defs>
+          <rect x="5" y="5" width="550" height="240" rx="10" fill="#FFFFFF" stroke="#1B2A2B" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="20" y="28" font-size="13" font-weight="700" fill="#1B2A2B">참가자 브라우저</text>
+          <rect x="20" y="42" width="235" height="188" rx="8" fill="#EAF2F0"/>
+          <text x="35" y="68" font-size="13.5" font-weight="700" fill="#0F3D3E">플랫폼 화면</text>
+          <text x="35" y="86" font-size="11" fill="#5B6B6C">app.&lt;도메인&gt;</text>
+          <text x="35" y="114" font-size="12" fill="#1B2A2B">· 참가 코드 세션 보유</text>
+          <text x="35" y="138" font-size="12" fill="#1B2A2B">· SDK 요청 검증·중계</text>
+          <text x="35" y="162" font-size="12" fill="#1B2A2B">· 워크숍 ID는 세션 값 사용</text>
+          <text x="35" y="186" font-size="12" fill="#1B2A2B">· 앱이 보낸 ID는 믿지 않음</text>
+          <rect x="300" y="42" width="240" height="188" rx="8" fill="#0F3D3E"/>
+          <text x="315" y="68" font-size="13.5" font-weight="700" fill="#FFFFFF">워크숍 앱 iframe</text>
+          <text x="315" y="86" font-size="11" fill="#C9DCD8">apps.&lt;도메인&gt;/w/&lt;워크숍&gt;/&lt;앱&gt;/&lt;버전&gt;</text>
+          <text x="315" y="114" font-size="12" fill="#EAF2F0">· sandbox, allow-same-origin 없음</text>
+          <text x="315" y="138" font-size="12" fill="#EAF2F0">· CSP connect-src 'none'</text>
+          <text x="315" y="162" font-size="12" fill="#EAF2F0">· 쿠키·저장소·네트워크 불가</text>
+          <text x="315" y="186" font-size="12" fill="#EAF2F0">· 허용 CDN 스크립트만</text>
+          <line x1="296" y1="122" x2="259" y2="122" stroke="#0F6E6A" stroke-width="2" marker-end="url(#b)"/>
+          <line x1="259" y1="150" x2="296" y2="150" stroke="#0F6E6A" stroke-width="2" marker-end="url(#b)"/>
+          <text x="277" y="174" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0F6E6A"><tspan x="277">post</tspan><tspan x="277" dy="12">Message</tspan></text>
+          <line x1="137" y1="232" x2="137" y2="268" stroke="#0F6E6A" stroke-width="2" marker-end="url(#b)"/>
+          <rect x="20" y="270" width="520" height="52" rx="8" fill="#0F6E6A"/>
+          <text x="35" y="292" font-size="13" font-weight="700" fill="#FFFFFF">플랫폼 API (Render 서비스)</text>
+          <text x="35" y="311" font-size="11.5" fill="#EAF2F0">응답 저장(자유 응답 마스킹) · AI 호출(마스킹·대기열·참가자·앱별 과금) · 투표 집계</text>
+        </svg>
+      </div>
+      <div>
+        <h2>SDK — 앱이 쓸 수 있는 유일한 통로</h2>
+        <table>
+          <tr><th>호출</th><th>동작</th></tr>
+          <tr><td><code>moco.participant()</code></td><td>참가 코드·워크숍·일차. 개인정보 없음</td></tr>
+          <tr><td><code>moco.submit(form, data)</code></td><td>설문·투표 응답 저장. JSON 64KB 이하, 자유 응답은 마스킹 후 저장</td></tr>
+          <tr><td><code>moco.results(form)</code></td><td>투표 집계 결과. 개별 응답은 참가자에게 비공개</td></tr>
+          <tr><td><code>moco.ai.ask(request)</code></td><td>마스킹 → 대기열·예산 → AI → 참가자·앱별 사용량 기록</td></tr>
+          <tr><td><code>moco.on("closed", fn)</code></td><td>워크숍 종료 시 입력 잠금</td></tr>
+        </table>
+        <h2 style="margin-top:4mm">업로드 검사</h2>
+        <table>
+          <tr><th>항목</th><th>기준</th></tr>
+          <tr><td>파일</td><td>html·css·js·json·이미지·폰트만, 서버 코드 거부, 10MB 이하</td></tr>
+          <tr><td>외부 스크립트</td><td>cdnjs·jsdelivr의 버전 고정 URL만</td></tr>
+          <tr><td>금지 패턴</td><td>API 키 형태, 외부 AI 주소 (fetch·XHR은 CSP가 차단, 경고만)</td></tr>
+          <tr><td>개인정보 입력란</td><td>이름·연락처·이메일·주민번호 입력란은 수정 전까지 게시 불가</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><b>제작 안내문</b>관리자에게 SDK 사용법과 금지 사항을 담은 프롬프트 안내문을 제공합니다. 외부 도구에 붙여 넣으면 처음부터 SDK를 쓰는 앱이 만들어집니다.</div>
+      <div class="note"><b>워크숍 간 격리</b>앱·응답·사용량은 워크숍 ID로 나뉘고 관리자 권한도 워크숍 단위입니다. 여러 워크숍이 동시에 진행돼도 서로의 앱과 데이터에 접근하지 못합니다.</div>
+      <div class="note"><b>확장 시점</b>지금은 디스크를 붙인 단일 인스턴스입니다. 동시 참가자가 부하 검증 기준(20명·50명)을 넘으면 Render Postgres로 옮기고 인스턴스를 늘립니다.</div>
+    </div>
+  </div>
+  <footer><span>moco · 워크숍 운영 아키텍처 초안 · 2026-11-29</span><span>기준: docs/security/data-protection.md · 워크숍 앱</span></footer>
+</section>
 </body>
 </html>
