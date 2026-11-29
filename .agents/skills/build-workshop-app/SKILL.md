@@ -23,7 +23,7 @@ description: 관리자가 웹 폼(docs/apps/spec-builder.html)에서 만든 app-
 0. **제약 보여 주기.** `python3 scripts/app_constraints.py --open`을 실행한다. 제약 원본을 명세 작성 폼에 반영하고 브라우저로 열어서, 관리자가 그 화면의 "0. 설계 제약"에서 범위를 보고 조정하게 한다. 명세가 있으면 `--spec <경로>`를 붙여 적용될 값을 출력하고 보고에 그대로 옮긴다.
 1. **명세 확인.** `app-spec.json` 경로를 받는다. 없으면 관리자에게 `docs/apps/spec-builder.html`로 만들어 달라고 하거나, 대화로 받은 요구를 [app-spec 형식](../../../docs/apps/app-spec.schema.json)으로 정리해 보여 주고 확인받는다. 앱 목적, 단계, 템플릿별 입력·출력이 비어 있으면 그것만 묻는다. 확정한 명세는 `apps/<ID>/app-spec.json`에 둔다. 프롬프트 과제가 들어 있으므로 `--package`가 zip에서 자동으로 뺀다.
 2. **템플릿 작성.** 명세의 템플릿마다 `apps/<ID>/prompts/<템플릿 ID>.json`(변수·출력 스키마)과 `.md`(본문)를 만든다. [prompt-templates.md](references/prompt-templates.md)의 형식·보안 규칙·최적화 점검표를 모두 적용하고, 템플릿마다 `.cases.json`에 정상·경계·악성 입력 사례를 3개 이상 쓴다. 여러 템플릿이 공유하는 규칙(문체 등)은 `prompts/_partials/`로 뺀다.
-3. **앱 작성.** [assets/app-skeleton](assets/app-skeleton)을 `apps/<ID>/`로 복사해서 시작한다. 명세의 단계·입력·동작·결과 표시·내보내기를 [app-patterns.md](references/app-patterns.md) 방식으로 구현한다. 명세의 `design`은 [design.md](references/design.md)대로 토큰·body 클래스·`assets/` 파일로 옮기고, 화면은 디자인 키트 클래스로 만들어 명세 작성 폼의 미리보기와 같게 한다. 매니페스트의 `capabilities`, `templates`, `sources`는 실제로 쓰는 것만 적는다.
+3. **앱 작성.** [assets/app-skeleton](assets/app-skeleton)을 `apps/<ID>/`로 복사해서 시작한다. 명세의 단계·입력·동작·결과 표시·내보내기를 [app-patterns.md](references/app-patterns.md) 방식으로 구현한다. 명세의 `design`과 `ui`는 [design.md](references/design.md)대로 토큰 블록·`app.css`·`ui.js`·`assets/` 파일로 옮긴다. 화면은 `blocks.js`가 `ui.js`로 그리므로 명세 작성 폼의 미리보기와 같다. 화면 구성·CSS가 바뀌면 `ui.js`·`app.css`만 다시 쓴다. 매니페스트의 `capabilities`, `templates`, `sources`는 실제로 쓰는 것만 적는다.
 4. **검사.** `python3 scripts/app_check.py apps/<ID>`를 실행한다. 오류가 0이 될 때까지 고친다. 경고는 하나씩 확인하고, 남기는 경고는 이유를 보고에 쓴다.
 매니페스트는 명세 제약에 맞춘다. `capabilities`는 허용된 것 안에서, `ai.maxTokens`는 `maxTokens` 이하, 참가자당 호출 한도가 있으면 `limits.aiCallsPerParticipant`에 적는다. 검사 스크립트가 폴더의 `app-spec.json`으로 이 제약을 함께 확인한다.
 5. **패키지.** `python3 scripts/app_check.py apps/<ID> --package release/apps/<ID>-<버전>.zip`으로 zip을 만든다. 검사를 통과해야만 만들어진다.
@@ -33,10 +33,10 @@ description: 관리자가 웹 폼(docs/apps/spec-builder.html)에서 만든 app-
 
 관리자가 "버튼을 남색으로", "어둡게", "왼쪽 단계 목록으로"처럼 디자인 변경을 요청하면:
 
-1. 대상 명세(`apps/<ID>/app-spec.json` 또는 관리자가 준 파일)의 `design`만 고친다. 바꿀 수 있는 값은 [design-edit 템플릿](../../../docs/apps/builder/prompts/design-edit.json)의 출력 스키마와 같다: 색 토큰 5개(#RRGGBB), 글꼴 2종, 모서리 0~24, 간격·단계 배치·머리글 선택지. 임의 CSS·애니메이션·글자 크기는 지원하지 않는다고 답한다.
+1. 대상 명세(`apps/<ID>/app-spec.json` 또는 관리자가 준 파일)의 `design`과 `ui`만 고친다. 바꿀 수 있는 것은 [design-edit 템플릿](../../../docs/apps/builder/prompts/design-edit.json)의 출력과 같다: 색 토큰 5개(#RRGGBB)·글꼴·모서리·간격, 블록 추가·삭제·이동·수정과 화면 추가(`blocks.schema.json`의 종류·변형·속성, 등록된 이미지만), 사용자 CSS(외부 `url()`·`@import`·`expression`·스크립트 금지). 원본 HTML 블록과 애니메이션은 지원하지 않는다고 답한다.
 2. 요청하지 않은 값은 건드리지 않는다. 바꾼 뒤 글자 색과 배경·면 색의 대비가 4.5:1 이상인지 계산하고, 못 맞추면 적용하지 않고 이유를 말한다. 배경을 어둡게 하면 글자·면 색도 함께 맞춘다.
 3. `design.template`을 `custom`으로 바꾸고, 바뀐 값을 "주 색 #0F6E6A → #2F3C7E"처럼 보고한다.
-4. 앱이 이미 만들어져 있으면 `index.html`의 `design-tokens` 블록과 `body` 클래스를 [design.md](references/design.md)대로 다시 쓰고 검사·패키지를 다시 돈다.
+4. 앱이 이미 만들어져 있으면 `index.html`의 `design-tokens` 블록, `app.css`, `ui.js`를 [design.md](references/design.md)대로 다시 쓰고 검사·패키지를 다시 돈다.
 5. 관리자가 폼의 "불러오기"로 명세를 열면 미리보기에서 결과를 확인할 수 있다고 알린다.
 
 명세 작성 폼에서도 같은 요청을 "말로 고치기"에 적을 수 있다. 관리자 페이지에서는 서버 템플릿 `design-edit`가, 파일로 열었을 때는 빠른 명령 해석기가 처리하고, 두 경우 모두 허용된 값과 대비 기준만 통과한다.

@@ -1,0 +1,329 @@
+{
+ "version": "1",
+ "spans": [
+  "full",
+  "two-thirds",
+  "half",
+  "third"
+ ],
+ "tones": [
+  "default",
+  "surface",
+  "primary",
+  "dark"
+ ],
+ "pads": [
+  "s",
+  "m",
+  "l"
+ ],
+ "types": {
+  "nav": {
+   "label": "상단 메뉴",
+   "variants": [
+    "bar",
+    "transparent"
+   ],
+   "fields": {
+    "brand": {
+     "type": "text",
+     "label": "브랜드 이름",
+     "max": 40
+    },
+    "sub": {
+     "type": "text",
+     "label": "작은 글씨",
+     "max": 40
+    },
+    "logo": {
+     "type": "asset",
+     "label": "로고"
+    }
+   }
+  },
+  "hero": {
+   "label": "히어로",
+   "variants": [
+    "split",
+    "banner",
+    "center"
+   ],
+   "fields": {
+    "eyebrow": {
+     "type": "text",
+     "label": "윗줄 작은 글씨",
+     "max": 60
+    },
+    "title": {
+     "type": "text",
+     "label": "제목",
+     "max": 60
+    },
+    "subtitle": {
+     "type": "text",
+     "label": "부제",
+     "max": 120
+    },
+    "body": {
+     "type": "textarea",
+     "label": "본문",
+     "max": 600
+    },
+    "image": {
+     "type": "asset",
+     "label": "이미지"
+    },
+    "bubbleTitle": {
+     "type": "text",
+     "label": "말풍선 제목",
+     "max": 40
+    },
+    "bubbleText": {
+     "type": "text",
+     "label": "말풍선 내용",
+     "max": 80
+    },
+    "buttons": {
+     "type": "buttons",
+     "label": "버튼",
+     "maxItems": 3
+    }
+   }
+  },
+  "heading": {
+   "label": "구역 제목",
+   "variants": [
+    "left",
+    "center"
+   ],
+   "fields": {
+    "title": {
+     "type": "text",
+     "label": "제목",
+     "max": 80
+    },
+    "text": {
+     "type": "textarea",
+     "label": "설명",
+     "max": 600
+    }
+   }
+  },
+  "panel": {
+   "label": "패널",
+   "variants": [
+    "list",
+    "empty"
+   ],
+   "fields": {
+    "title": {
+     "type": "text",
+     "label": "제목",
+     "max": 60
+    },
+    "meta": {
+     "type": "text",
+     "label": "오른쪽 작은 글씨",
+     "max": 40
+    },
+    "button": {
+     "type": "text",
+     "label": "오른쪽 버튼",
+     "max": 30
+    },
+    "items": {
+     "type": "items",
+     "label": "항목",
+     "fields": {
+      "label": {
+       "type": "text",
+       "label": "배지",
+       "max": 30
+      },
+      "title": {
+       "type": "text",
+       "label": "제목",
+       "max": 80
+      },
+      "text": {
+       "type": "text",
+       "label": "설명",
+       "max": 160
+      }
+     },
+     "maxItems": 12
+    },
+    "emptyTitle": {
+     "type": "text",
+     "label": "빈 상태 제목",
+     "max": 60
+    },
+    "emptyText": {
+     "type": "textarea",
+     "label": "빈 상태 설명",
+     "max": 600
+    },
+    "emptyButton": {
+     "type": "text",
+     "label": "빈 상태 버튼",
+     "max": 30
+    }
+   }
+  },
+  "cards": {
+   "label": "카드 묶음",
+   "variants": [
+    "grid",
+    "list"
+   ],
+   "fields": {
+    "columns": {
+     "type": "select",
+     "label": "열 수",
+     "options": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ]
+    },
+    "items": {
+     "type": "items",
+     "label": "항목",
+     "fields": {
+      "label": {
+       "type": "text",
+       "label": "배지",
+       "max": 30
+      },
+      "title": {
+       "type": "text",
+       "label": "제목",
+       "max": 80
+      },
+      "text": {
+       "type": "text",
+       "label": "설명",
+       "max": 200
+      },
+      "image": {
+       "type": "asset",
+       "label": "이미지"
+      },
+      "button": {
+       "type": "text",
+       "label": "버튼",
+       "max": 30
+      }
+     },
+     "maxItems": 12
+    }
+   }
+  },
+  "wizard": {
+   "label": "단계 진행 (입력·AI)",
+   "variants": [
+    "top",
+    "side",
+    "cards"
+   ],
+   "fields": {}
+  },
+  "text": {
+   "label": "글",
+   "variants": [
+    "plain",
+    "surface"
+   ],
+   "fields": {
+    "title": {
+     "type": "text",
+     "label": "제목",
+     "max": 80
+    },
+    "body": {
+     "type": "textarea",
+     "label": "본문 (빈 줄로 문단 구분)",
+     "max": 600
+    }
+   }
+  },
+  "image": {
+   "label": "이미지",
+   "variants": [
+    "contain",
+    "cover"
+   ],
+   "fields": {
+    "image": {
+     "type": "asset",
+     "label": "이미지"
+    },
+    "caption": {
+     "type": "text",
+     "label": "설명",
+     "max": 120
+    }
+   }
+  },
+  "callout": {
+   "label": "안내 상자",
+   "variants": [
+    "info",
+    "success",
+    "warn"
+   ],
+   "fields": {
+    "title": {
+     "type": "text",
+     "label": "제목",
+     "max": 60
+    },
+    "text": {
+     "type": "textarea",
+     "label": "내용",
+     "max": 600
+    }
+   }
+  },
+  "stats": {
+   "label": "숫자 요약",
+   "variants": [
+    "plain",
+    "surface"
+   ],
+   "fields": {
+    "items": {
+     "type": "items",
+     "label": "항목",
+     "fields": {
+      "value": {
+       "type": "text",
+       "label": "값",
+       "max": 20
+      },
+      "label": {
+       "type": "text",
+       "label": "설명",
+       "max": 40
+      }
+     },
+     "maxItems": 6
+    }
+   }
+  },
+  "footer": {
+   "label": "푸터",
+   "variants": [
+    "plain"
+   ],
+   "fields": {
+    "text": {
+     "type": "text",
+     "label": "문구",
+     "max": 160
+    }
+   }
+  }
+ }
+}

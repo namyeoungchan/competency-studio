@@ -6,17 +6,15 @@
 <title>워크숍 앱 기본 틀</title>
 <link rel="stylesheet" href="/_moco/fonts/noto-sans-kr.css">
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
 <style id="design-tokens">:root{--c-primary:#0F6E6A;--c-on-primary:#FFFFFF;--c-accent:#E0962F;--c-bg:#FFFFFF;--c-surface:#F3F7F6;--c-text:#1B2A2B;--radius:10px;--font:"Noto Sans KR";}</style>
 <script src="/_moco/sdk.v1.js"></script>
 <script src="/_moco/vendor/xlsx@0.18.5/xlsx.full.min.js"></script>
+<script src="blocks.js"></script>
+<script src="ui.js"></script>
 </head>
-<body class="layout-top header-plain density-cozy">
-<header class="app-header"><h1 class="app-title">워크숍 앱 기본 틀</h1><span class="app-save" id="savestate"></span></header>
-<div class="app-hero"><h2>워크숍 앱 기본 틀</h2><p>앱의 목적이 여기에 보입니다.</p></div>
-<div class="app-body">
-  <nav class="app-steps" id="steps"></nav>
-  <main class="app-main" id="app"></main>
-</div>
+<body class="density-cozy">
+<div id="root"></div>
 <div class="app-toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 const STEPS = [
@@ -40,8 +38,8 @@ const S = { step: 0, busy: null, closed: false, data: { id: 'main', topic: '', i
 function toast(text, kind) { const t = $('#toast'); t.textContent = text; t.className = 'app-toast' + (kind ? ' ' + kind : ''); t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500); }
 let saveTimer;
 function touch() {
-  $('#savestate').textContent = '저장 중…'; clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => store.doc(S.data.id).set(S.data).then(() => $('#savestate').textContent = '저장됨').catch(() => toast('저장하지 못했습니다.', 'err')), 900);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => store.doc(S.data.id).set(S.data).catch(() => toast('저장하지 못했습니다.', 'err')), 900);
 }
 
 async function run(template, vars) {
@@ -64,7 +62,17 @@ async function exportXlsx() {
   await moco.downloads.save({ filename: '아이디어.xlsx', data: XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), type: 'xlsx' });
 }
 
+/* 화면: ui.js의 페이지·블록을 blocks.js로 그리고, wizard 블록 자리에 단계 진행을 붙인다 */
+const UI = window.MOCO_UI;
+let page = UI.pages[0].id;
+function show() {
+  $('#root').innerHTML = MocoBlocks.render(UI, page, { name: document.title, page, assets: UI.assets });
+  const w = $('[data-wizard]');
+  if (w) { w.replaceChildren(el('div', { className: 'app-body' }, el('nav', { className: 'app-steps', id: 'steps' }), el('main', { className: 'app-main', id: 'app' }))); render(); }
+}
+
 function render() {
+  if (!$('#steps')) return;
   const step = STEPS[S.step]; const lock = S.closed || !!S.busy;
   $('#steps').replaceChildren(...STEPS.map((s, i) => {
     const b = btn(`${i + 1}. ${s.title}`, 'go', { disabled: i > 0 && !S.data.topic.trim() }, { i });
@@ -94,8 +102,9 @@ function render() {
 }
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const b = e.target.closest('[data-act], [data-to]'); if (!b || b.disabled) return;
   const act = b.dataset.act;
+  if (!act && b.dataset.to) { page = b.dataset.to; show(); window.scrollTo(0, 0); return; }
   if (act === 'go') { S.step = Number(b.dataset.i); render(); }
   else if (act === 'suggest') suggest(false);
   else if (act === 'more') suggest(true);
@@ -103,7 +112,7 @@ document.addEventListener('click', e => {
   else if (act === 'export') exportXlsx().catch(() => toast('내려받지 못했습니다.', 'err'));
 });
 moco.on('closed', () => { S.closed = true; render(); });
-store.doc('main').get().then(d => { if (d) S.data = d; render(); }).catch(() => render());
+store.doc('main').get().then(d => { if (d) S.data = d; show(); }).catch(() => show());
 </script>
 </body>
 </html>

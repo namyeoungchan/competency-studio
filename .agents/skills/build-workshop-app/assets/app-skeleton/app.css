@@ -1,0 +1,2 @@
+/* 앱 전용 스타일. 명세 design.css가 여기에 들어간다. 색은 토큰 변수(--c-primary 등)로 쓴다.
+   외부 url()·@import·expression은 검사에서 막힌다. 이미지는 url('assets/…')만 쓴다. */

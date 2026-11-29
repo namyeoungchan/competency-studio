@@ -47,6 +47,10 @@ MAX_ASSET = 2 * 1024 * 1024
 MAGIC = {".png": (b"\x89PNG\r\n\x1a\n",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",), ".gif": (b"GIF87a", b"GIF89a"),
          ".ico": (b"\x00\x00\x01\x00",), ".woff": (b"wOFF",), ".woff2": (b"wOF2",), ".ttf": (b"\x00\x01\x00\x00", b"true"), ".otf": (b"OTTO",)}
 SVG_UNSAFE = re.compile(r"""(?i)<script|\son\w+\s*=|javascript:|<foreignObject|<iframe|<embed|<object|(?:xlink:)?href\s*=\s*["']\s*(?:https?:|//)|@import|url\(\s*["']?\s*(?:https?:|//)""")
+CSS_UNSAFE = re.compile(r"""(?i)@import|expression\s*\(|javascript:|vbscript:|behavior\s*:|-moz-binding|</?(?:style|script)|url\(\s*["']?\s*(?!data:image/|data:font/|assets/|\./assets/|/_moco/)[^)]*\)""")
+STYLE_BLOCK = re.compile(r"<style[^>]*>(.*?)</style>", re.S | re.I)
+UI_FILE = re.compile(r"\s*window\.MOCO_UI\s*=\s*(\{.*\})\s*;?\s*", re.S)
+BLOCKS_SCHEMA = Path(__file__).resolve().parents[1] / ".agents/skills/build-workshop-app/assets/app-skeleton/blocks.schema.json"
 SDK_CALL = re.compile(r"\bmoco\.(ai|sources|db|forms|downloads)\b")
 TEMPLATE_LITERAL = re.compile(r"`(?:[^`\\]|\\.)*`", re.S)
 PROMPT_MARK = re.compile(r"<[가-힣][가-힣A-Za-z0-9 ·]{0,20}>|출력 형식|반드시 JSON")
@@ -302,6 +306,14 @@ def check_constraints(files, manifest, errors):
         errors.append(f"[maxTemplates] 템플릿 {len(manifest['templates'])}개 — 최대 {k['maxTemplates']}개")
     if len(spec.get("steps", [])) > k["maxSteps"]:
         errors.append(f"[maxSteps] 단계 {len(spec['steps'])}개 — 최대 {k['maxSteps']}개")
+    ui_raw = files.get("ui.js")
+    if ui_raw and (m := UI_FILE.fullmatch(ui_raw.decode("utf-8", errors="replace"))):
+        try:
+            pages = json.loads(m[1]).get("pages", [])
+        except json.JSONDecodeError:
+            pages = []
+        if len(pages) > k["maxPages"]:
+            errors.append(f"[maxPages] 화면 {len(pages)}개 — 최대 {k['maxPages']}개")
     for sid in sorted(set(manifest.get("sources", [])) - set(k["sources"])):
         errors.append(f"[sources] 소스 {sid}는 설계 제약의 참조 가능 소스에 없음")
     limit = manifest.get("limits", {}).get("aiCallsPerParticipant", 0)
@@ -326,6 +338,87 @@ def check_constraints(files, manifest, errors):
                     errors.append(f"[exports] {rel}: {fmt} 내려받기는 설계 제약에서 꺼져 있음")
 
 
+def check_ui(files, errors):
+    """ui.js holds only window.MOCO_UI = {pages}; validate it with the same rules as blocks.js."""
+    raw = files.get("ui.js")
+    if raw is None:
+        return
+    m = UI_FILE.fullmatch(raw.decode("utf-8", errors="replace"))
+    if not m:
+        errors.append("ui.js: window.MOCO_UI = {…}; 한 줄 대입만 둠 (다른 코드 금지)")
+        return
+    try:
+        ui = json.loads(m[1])
+        schema = json.loads(BLOCKS_SCHEMA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        errors.append(f"ui.js·blocks.schema.json을 읽을 수 없음: {e}")
+        return
+    ident = re.compile(r"[a-z][a-z0-9-]{0,39}")
+    assets = {}
+    for key in set(ui) - {"pages", "assets"} if isinstance(ui, dict) else ():
+        errors.append(f"ui.js: 알 수 없는 항목 {key}")
+    for aid, a in ((ui.get("assets") or {}) if isinstance(ui, dict) else {}).items():
+        src = a.get("src", "") if isinstance(a, dict) else ""
+        if not ident.fullmatch(aid) or not re.fullmatch(r"assets/[a-z][a-z0-9-]*\.(webp|svg|png|jpg)", src) or src not in files:
+            errors.append(f"ui.js: 이미지 {aid}의 src는 assets/ 안의 실제 파일이어야 함")
+        elif len(str(a.get("alt", ""))) > 200:
+            errors.append(f"ui.js: 이미지 {aid}의 alt는 200자 이하")
+        else:
+            assets[aid] = src
+    pages = ui.get("pages") if isinstance(ui, dict) else None
+    if not isinstance(pages, list) or not pages:
+        errors.append("ui.js: pages가 하나 이상 필요")
+        return
+    page_ids = {p.get("id") for p in pages if isinstance(p, dict)}
+    for i, page in enumerate(pages, 1):
+        at = f"ui.js 화면 {i}"
+        if not ident.fullmatch(str(page.get("id", ""))):
+            errors.append(f"{at}: ID 형식 오류")
+        for j, b in enumerate(page.get("blocks") or [], 1):
+            bt, d = f"{at} 블록 {j}", schema["types"].get(b.get("type"))
+            if not d:
+                errors.append(f"{bt}: 알 수 없는 블록 {str(b.get('type'))[:20]} [blocks]")
+                continue
+            for key, allowed in (("variant", d["variants"]), ("span", schema["spans"]), ("tone", schema["tones"]), ("pad", schema["pads"])):
+                if key in b and b[key] not in allowed:
+                    errors.append(f"{bt}: {key} {b[key]} 없음")
+            if "className" in b and not re.fullmatch(r"[a-z][a-z0-9-]{0,30}( [a-z][a-z0-9-]{0,30}){0,3}", str(b["className"])):
+                errors.append(f"{bt}: className은 영소문자·하이픈")
+            for key in set(b) - {"type", "variant", "span", "tone", "pad", "className", "props", "id"}:
+                errors.append(f"{bt}: 알 수 없는 항목 {key}")
+            for k, v in (b.get("props") or {}).items():
+                f = d["fields"].get(k)
+                if not f:
+                    errors.append(f"{bt}: 알 수 없는 속성 {k}")
+                elif f["type"] in ("text", "textarea") and (not isinstance(v, str) or len(v) > f["max"]):
+                    errors.append(f"{bt}: {f['label']}은 {f['max']}자 이하 글자")
+                elif f["type"] == "asset" and v and v not in assets:
+                    errors.append(f"{bt}: {f['label']} {v}는 ui.js assets에 없는 이미지")
+                elif f["type"] == "select" and str(v) not in f["options"]:
+                    errors.append(f"{bt}: {f['label']} 값 오류")
+                elif f["type"] in ("buttons", "items"):
+                    if not isinstance(v, list) or len(v) > f.get("maxItems", 3):
+                        errors.append(f"{bt}: {f['label']}은 {f.get('maxItems', 3)}개 이하")
+                        continue
+                    for n, it in enumerate(v, 1):
+                        if f["type"] == "buttons":
+                            if not isinstance(it.get("label"), str) or len(it["label"]) > 30:
+                                errors.append(f"{bt}: 버튼 {n} 문구는 30자 이하")
+                            if it.get("to") and it["to"] not in page_ids:
+                                errors.append(f"{bt}: 버튼 {n}이 없는 화면 {it['to']}로 감")
+                            for key in set(it) - {"label", "to", "action", "style", "arrow"}:
+                                errors.append(f"{bt}: 버튼 {n}의 알 수 없는 항목 {key}")
+                        else:
+                            for ik, iv in it.items():
+                                sf = f["fields"].get(ik)
+                                if not sf:
+                                    errors.append(f"{bt}: 항목 {n}의 알 수 없는 속성 {ik}")
+                                elif sf["type"] == "asset" and iv and iv not in assets:
+                                    errors.append(f"{bt}: 항목 {n}의 이미지 {iv}는 ui.js assets에 없음")
+                                elif sf["type"] != "asset" and (not isinstance(iv, str) or len(iv) > sf["max"]):
+                                    errors.append(f"{bt}: 항목 {n}의 {sf['label']} 값 오류")
+
+
 def check(target):
     errors, warnings = [], []
     files, problems = read_app(target)
@@ -339,6 +432,7 @@ def check(target):
     used, freeform, template_calls = set(), set(), set()
     templates = check_templates(files, manifest, errors, warnings)
     check_constraints(files, manifest, errors)
+    check_ui(files, errors)
     if SPEC_FILE in files:
         warnings.append(f"{SPEC_FILE}: 프롬프트 과제가 들어 있어 --package가 제외함 — 직접 압축해 올리지 않음")
     for rel, data in files.items():
@@ -379,6 +473,10 @@ def check(target):
             url = "https://" + next(g for g in (m[2], m[4], m[6]) if g)
             if not any(rx.match(url) for rx in CDN_PINNED):
                 errors.append(f"{rel}: 외부 리소스 {url[:90]} — 플랫폼 제공 경로나 cdnjs·jsdelivr 버전 고정 주소만 허용")
+        css_parts = [text] if ext == ".css" else STYLE_BLOCK.findall(text) if ext in (".html", ".htm") else []
+        for css in css_parts:
+            if hit := CSS_UNSAFE.search(re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+                errors.append(f"{rel}: CSS에 허용되지 않는 구문 {hit[0][:40]!r} — 외부 url()·@import·expression·스크립트 금지 [css]")
         if hit := NETWORK.search(text):
             warnings.append(f"{rel}: {hit[1].strip()} 사용 — 앱에서는 CSP로 차단됨. SDK로 바꿈")
         for m in DATA_URI.finditer(text):

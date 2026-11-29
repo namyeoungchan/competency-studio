@@ -116,7 +116,7 @@
 <!-- constraints:start -->
 <script type="application/json" id="moco-constraints">
 {
- "version": "2",
+ "version": "3",
  "fixed": [
   {
    "id": "no-pii",
@@ -246,11 +246,22 @@
   {
    "id": "design-kit",
    "category": "디자인",
-   "rule": "화면은 디자인 키트(theme.css)의 클래스와 색 토큰으로 만든다. 글자와 배경의 대비는 4.5:1 이상이다.",
-   "why": "미리보기와 실제 앱이 같게 보이고, 읽기 어려운 색 조합을 막음",
+   "rule": "화면은 블록(blocks.schema.json의 종류·변형·속성)으로 구성하고, 생김새는 디자인 키트 클래스·색 토큰·사용자 CSS로 꾸민다. 원본 HTML 블록은 없다. 글자와 배경의 대비는 4.5:1 이상이다.",
+   "why": "요소를 자유롭게 바꿔도 스크립트를 끼워 넣을 자리가 없고, 미리보기와 실제 앱이 같게 보임",
    "enforcedBy": [
     "form",
+    "app_check",
     "skill"
+   ]
+  },
+  {
+   "id": "css",
+   "category": "디자인",
+   "rule": "사용자 CSS는 자유롭게 쓰되 외부 url()·@import·expression·javascript:·<style>/<script> 구문을 쓰지 않는다. 이미지는 assets/ 경로나 블록의 이미지 칸으로만 넣는다. 30000자 이하.",
+   "why": "CSS로 외부에 요청을 보내거나 스크립트를 실행하지 못하게 함",
+   "enforcedBy": [
+    "form",
+    "app_check"
    ]
   },
   {
@@ -371,11 +382,132 @@
    "type": "csv",
    "default": [],
    "why": "이 워크숍에 등록·승인된 소스만. 다른 고객사 자료는 그 고객사 승인 필요"
+  },
+  "maxPages": {
+   "label": "최대 화면 수",
+   "type": "int",
+   "min": 1,
+   "max": 10,
+   "default": 6,
+   "why": "메뉴로 오가는 화면 수 상한"
   }
  }
 }
 </script>
 <!-- constraints:end -->
+<!-- blocks:start -->
+<script>
+/* moco 워크숍 앱 블록 렌더러 v1
+   ui.json(페이지·블록)을 HTML로 바꾼다. 명세 작성 폼의 미리보기와 실제 앱이 같은 파일을 쓴다.
+   블록 속성은 모두 텍스트로 이스케이프되고, 링크는 페이지 ID·동작 ID, 이미지는 등록된 asset ID만 받는다. 원본 HTML 블록은 없다. */
+(function (root) {
+  'use strict';
+  /* 블록 정의의 원본은 blocks.schema.json이다. python3 scripts/app_constraints.py가 아래 블록을 다시 쓴다. */
+  const SCHEMA = /* schema:start */{"version":"1","spans":["full","two-thirds","half","third"],"tones":["default","surface","primary","dark"],"pads":["s","m","l"],"types":{"nav":{"label":"상단 메뉴","variants":["bar","transparent"],"fields":{"brand":{"type":"text","label":"브랜드 이름","max":40},"sub":{"type":"text","label":"작은 글씨","max":40},"logo":{"type":"asset","label":"로고"}}},"hero":{"label":"히어로","variants":["split","banner","center"],"fields":{"eyebrow":{"type":"text","label":"윗줄 작은 글씨","max":60},"title":{"type":"text","label":"제목","max":60},"subtitle":{"type":"text","label":"부제","max":120},"body":{"type":"textarea","label":"본문","max":600},"image":{"type":"asset","label":"이미지"},"bubbleTitle":{"type":"text","label":"말풍선 제목","max":40},"bubbleText":{"type":"text","label":"말풍선 내용","max":80},"buttons":{"type":"buttons","label":"버튼","maxItems":3}}},"heading":{"label":"구역 제목","variants":["left","center"],"fields":{"title":{"type":"text","label":"제목","max":80},"text":{"type":"textarea","label":"설명","max":600}}},"panel":{"label":"패널","variants":["list","empty"],"fields":{"title":{"type":"text","label":"제목","max":60},"meta":{"type":"text","label":"오른쪽 작은 글씨","max":40},"button":{"type":"text","label":"오른쪽 버튼","max":30},"items":{"type":"items","label":"항목","fields":{"label":{"type":"text","label":"배지","max":30},"title":{"type":"text","label":"제목","max":80},"text":{"type":"text","label":"설명","max":160}},"maxItems":12},"emptyTitle":{"type":"text","label":"빈 상태 제목","max":60},"emptyText":{"type":"textarea","label":"빈 상태 설명","max":600},"emptyButton":{"type":"text","label":"빈 상태 버튼","max":30}}},"cards":{"label":"카드 묶음","variants":["grid","list"],"fields":{"columns":{"type":"select","label":"열 수","options":["1","2","3","4"]},"items":{"type":"items","label":"항목","fields":{"label":{"type":"text","label":"배지","max":30},"title":{"type":"text","label":"제목","max":80},"text":{"type":"text","label":"설명","max":200},"image":{"type":"asset","label":"이미지"},"button":{"type":"text","label":"버튼","max":30}},"maxItems":12}}},"wizard":{"label":"단계 진행 (입력·AI)","variants":["top","side","cards"],"fields":{}},"text":{"label":"글","variants":["plain","surface"],"fields":{"title":{"type":"text","label":"제목","max":80},"body":{"type":"textarea","label":"본문 (빈 줄로 문단 구분)","max":600}}},"image":{"label":"이미지","variants":["contain","cover"],"fields":{"image":{"type":"asset","label":"이미지"},"caption":{"type":"text","label":"설명","max":120}}},"callout":{"label":"안내 상자","variants":["info","success","warn"],"fields":{"title":{"type":"text","label":"제목","max":60},"text":{"type":"textarea","label":"내용","max":600}}},"stats":{"label":"숫자 요약","variants":["plain","surface"],"fields":{"items":{"type":"items","label":"항목","fields":{"value":{"type":"text","label":"값","max":20},"label":{"type":"text","label":"설명","max":40}},"maxItems":6}}},"footer":{"label":"푸터","variants":["plain"],"fields":{"text":{"type":"text","label":"문구","max":160}}}}}/* schema:end */;
+  const TYPES = SCHEMA.types, SPANS = SCHEMA.spans, TONES = SCHEMA.tones, PADS = SCHEMA.pads;
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ID = /^[a-z][a-z0-9-]{0,39}$/;
+
+  function validate(ui) {
+    const errs = [], pages = ui && Array.isArray(ui.pages) ? ui.pages : null;
+    if (!pages || !pages.length) return ['화면(pages)이 하나 이상 필요'];
+    const pageIds = new Set(pages.map(p => p.id));
+    pages.forEach((p, i) => {
+      const at = `화면 ${i + 1}`;
+      if (!ID.test(p.id || '')) errs.push(`${at}: ID 형식 오류`);
+      if (!Array.isArray(p.blocks)) return errs.push(`${at}: blocks가 없음`);
+      p.blocks.forEach((b, j) => {
+        const bt = `${at} 블록 ${j + 1}`, def = TYPES[b.type];
+        if (!def) return errs.push(`${bt}: 알 수 없는 블록 ${String(b.type).slice(0, 20)}`);
+        if (b.variant && !def.variants.includes(b.variant)) errs.push(`${bt}: 변형 ${b.variant} 없음`);
+        if (b.span && !SPANS.includes(b.span)) errs.push(`${bt}: 너비 ${b.span} 없음`);
+        if (b.tone && !TONES.includes(b.tone)) errs.push(`${bt}: 바탕 ${b.tone} 없음`);
+        if (b.pad && !PADS.includes(b.pad)) errs.push(`${bt}: 여백 ${b.pad} 없음`);
+        if (b.className && !/^[a-z][a-z0-9-]{0,30}( [a-z][a-z0-9-]{0,30}){0,3}$/.test(b.className)) errs.push(`${bt}: 클래스 이름은 영소문자·하이픈`);
+        for (const [k, v] of Object.entries(b.props || {})) {
+          const f = def.fields[k];
+          if (!f) { errs.push(`${bt}: 알 수 없는 속성 ${k}`); continue; }
+          if ((f.type === 'text' || f.type === 'textarea') && (typeof v !== 'string' || v.length > f.max)) errs.push(`${bt}: ${f.label}은 ${f.max}자 이하 글자`);
+          if (f.type === 'asset' && v && !ID.test(v)) errs.push(`${bt}: ${f.label}은 등록한 이미지 ID`);
+          if (f.type === 'select' && !f.options.includes(String(v))) errs.push(`${bt}: ${f.label} 값 오류`);
+          if (f.type === 'buttons' || f.type === 'items') {
+            if (!Array.isArray(v) || v.length > (f.maxItems || 3)) { errs.push(`${bt}: ${f.label}은 ${f.maxItems || 3}개 이하`); continue; }
+            v.forEach((it, n) => {
+              if (f.type === 'buttons') {
+                if (typeof it.label !== 'string' || it.label.length > 30) errs.push(`${bt}: 버튼 ${n + 1} 문구는 30자 이하`);
+                if (it.to && !pageIds.has(it.to)) errs.push(`${bt}: 버튼 ${n + 1}이 없는 화면 ${it.to}로 감`);
+                if (it.action && !ID.test(it.action)) errs.push(`${bt}: 버튼 ${n + 1} 동작 ID 형식 오류`);
+                if (it.style && !['primary', 'secondary'].includes(it.style)) errs.push(`${bt}: 버튼 ${n + 1} 모양 오류`);
+              } else {
+                for (const [ik, iv] of Object.entries(it || {})) {
+                  const sf = f.fields[ik];
+                  if (!sf) errs.push(`${bt}: 항목 ${n + 1}의 알 수 없는 속성 ${ik}`);
+                  else if (sf.type === 'asset' ? iv && !ID.test(iv) : typeof iv !== 'string' || iv.length > sf.max) errs.push(`${bt}: 항목 ${n + 1}의 ${sf.label} 값 오류`);
+                }
+              }
+            });
+          }
+        }
+      });
+    });
+    return errs;
+  }
+
+  function render(ui, pageId, ctx) {
+    const page = ui.pages.find(p => p.id === pageId) || ui.pages[0];
+    return `<div class="ui-page" data-page="${esc(page.id)}">${page.blocks.map(b => block(b, ui, ctx)).join('')}</div>`;
+  }
+  function img(id, ctx, cls, alt) {
+    const a = id && ctx.assets && ctx.assets[id];
+    return a ? `<img class="${cls}" src="${esc(a.src)}" alt="${esc(alt ?? a.alt ?? '')}">` : '';
+  }
+  function buttons(list) {
+    return (list || []).map((x, i) => {
+      const data = x.to ? ` data-to="${esc(x.to)}"` : x.action ? ` data-action="${esc(x.action)}"` : '';
+      return `<button type="button" class="btn${(x.style || (i ? 'secondary' : 'primary')) === 'secondary' ? ' sub' : ''}"${data}>${esc(x.label)}${x.arrow ? ' <span aria-hidden="true">→</span>' : ''}</button>`;
+    }).join('');
+  }
+  function block(b, ui, ctx) {
+    const p = b.props || {}, v = b.variant || TYPES[b.type].variants[0];
+    const cls = ['ui-block', `ui-${b.type}`, `v-${v}`, `span-${b.span || 'full'}`, `tone-${b.tone || 'default'}`, `pad-${b.pad || 'm'}`, b.className || ''].join(' ').trim();
+    const wrap = inner => `<section class="${esc(cls)}"${b.id ? ` id="${esc(b.id)}"` : ''}>${inner}</section>`;
+    switch (b.type) {
+      case 'nav': return wrap(`<div class="ui-nav-in">${img(p.logo, ctx, 'ui-logo')}<strong class="ui-brand">${esc(p.brand || ctx.name)}</strong>${p.sub ? `<span class="ui-brand-sub">${esc(p.sub)}</span>` : ''}<nav class="ui-links">${ui.pages.filter(x => x.inNav !== false).map(x => `<button type="button" data-to="${esc(x.id)}"${x.id === ctx.page ? ' aria-current="page"' : ''}>${esc(x.title || x.id)}</button>`).join('')}</nav></div>`);
+      case 'hero': {
+        const a = p.image && ctx.assets && ctx.assets[p.image];
+        const bubble = p.bubbleTitle || p.bubbleText ? `<div class="ui-bubble"><strong>${esc(p.bubbleTitle)}</strong><span>${esc(p.bubbleText)}</span></div>` : '';
+        const text = `<div class="ui-hero-text">${p.eyebrow ? `<p class="ui-eyebrow">${esc(p.eyebrow)}</p>` : ''}<h1 class="ui-hero-title">${esc(p.title || ctx.name)}</h1>${p.subtitle ? `<p class="ui-hero-sub">${esc(p.subtitle)}</p>` : ''}${p.body ? `<p class="ui-hero-body">${esc(p.body)}</p>` : ''}<div class="ui-actions">${buttons(p.buttons)}</div></div>`;
+        if (v === 'banner') return wrap(`<div class="ui-hero-in"${a ? ` style="background-image:url('${esc(a.src)}')"` : ''}>${text}${bubble}</div>`);
+        if (v === 'center') return wrap(`<div class="ui-hero-in">${text}${img(p.image, ctx, 'ui-hero-img')}</div>`);
+        return wrap(`<div class="ui-hero-in">${text}<div class="ui-hero-media">${img(p.image, ctx, 'ui-hero-img')}${bubble}</div></div>`);
+      }
+      case 'heading': return wrap(`<h2 class="ui-h">${esc(p.title)}</h2>${p.text ? `<p class="ui-muted">${esc(p.text)}</p>` : ''}`);
+      case 'panel': {
+        const head = `<div class="ui-panel-head"><h2 class="ui-h">${esc(p.title)}</h2>${p.meta ? `<span class="ui-muted">${esc(p.meta)}</span>` : ''}${p.button ? `<button type="button" class="btn small">${esc(p.button)}</button>` : ''}</div>`;
+        const items = (p.items || []).map(it => `<div class="ui-row">${it.label ? `<span class="ui-badge">${esc(it.label)}</span>` : ''}<strong>${esc(it.title)}</strong>${it.text ? `<span class="ui-muted">${esc(it.text)}</span>` : ''}</div>`).join('');
+        const empty = `<div class="ui-empty"><strong>${esc(p.emptyTitle || '아직 항목이 없습니다.')}</strong>${p.emptyText ? `<p>${esc(p.emptyText)}</p>` : ''}${p.emptyButton ? `<button type="button" class="btn">${esc(p.emptyButton)}</button>` : ''}</div>`;
+        return wrap(`<div class="ui-card">${head}${v === 'empty' || !items ? empty : items}</div>`);
+      }
+      case 'cards': return wrap(`<div class="ui-cards cols-${esc(p.columns || '3')}">${(p.items || []).map(it => `<article class="ui-card">${img(it.image, ctx, 'ui-card-img')}${it.label ? `<span class="ui-badge">${esc(it.label)}</span>` : ''}<h3>${esc(it.title)}</h3>${it.text ? `<p class="ui-muted">${esc(it.text)}</p>` : ''}${it.button ? `<button type="button" class="btn sub small">${esc(it.button)}</button>` : ''}</article>`).join('')}</div>`);
+      case 'wizard': return wrap(`<div class="layout-${esc(v)} ui-wizard" data-wizard>${ctx.wizard ? ctx.wizard(v) : ''}</div>`);
+      case 'text': return wrap(`${p.title ? `<h2 class="ui-h">${esc(p.title)}</h2>` : ''}${String(p.body || '').split(/\n\s*\n/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}`);
+      case 'image': return wrap(`<figure>${img(p.image, ctx, 'ui-img')}${p.caption ? `<figcaption class="ui-muted">${esc(p.caption)}</figcaption>` : ''}</figure>`);
+      case 'callout': return wrap(`<div class="ui-callout">${p.title ? `<strong>${esc(p.title)}</strong>` : ''}<p>${esc(p.text)}</p></div>`);
+      case 'stats': return wrap(`<div class="ui-stats">${(p.items || []).map(it => `<div><strong>${esc(it.value)}</strong><span class="ui-muted">${esc(it.label)}</span></div>`).join('')}</div>`);
+      case 'footer': return wrap(`<p class="ui-muted">${esc(p.text)}</p>`);
+    }
+    return '';
+  }
+  function defaultUi(name) {
+    return { pages: [{ id: 'main', title: '시작', blocks: [
+      { type: 'nav', props: { brand: name || '워크숍 앱' } },
+      { type: 'wizard', variant: 'top' },
+    ] }] };
+  }
+  root.MocoBlocks = { TYPES, SPANS, TONES, PADS, validate, render, esc, defaultUi };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<!-- blocks:end -->
 <!-- theme:start -->
 <script type="text/plain" id="moco-theme-css">
 /* moco 워크숍 앱 디자인 키트 v1
@@ -462,6 +594,93 @@ img { max-width: 100%; }
 /* toast */
 .app-toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--c-text); color: var(--c-bg); padding: 8px 14px; border-radius: calc(var(--radius) * .6); display: none; }
 .app-toast.err { background: var(--c-err); color: #FFFFFF; }
+
+/* ---------- 블록 (blocks.js) ----------
+   블록 클래스: ui-<종류> v-<변형> span-<너비> tone-<바탕> pad-<여백>. 사용자 CSS(app.css)는 이 클래스와 토큰으로 자유롭게 꾸민다. */
+.ui-page { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: calc(var(--space) * 1.6); max-width: 1180px; margin: 0 auto; padding: 0 calc(var(--space) * 1.6) calc(var(--space) * 2.4); }
+.ui-block { grid-column: 1 / -1; min-width: 0; border-radius: var(--radius); }
+.span-two-thirds { grid-column: span 8; } .span-half { grid-column: span 6; } .span-third { grid-column: span 4; }
+@media (max-width: 760px) { .span-two-thirds, .span-half, .span-third { grid-column: 1 / -1; } .ui-page { padding: 0 var(--space) calc(var(--space) * 2); } }
+.pad-s { padding: calc(var(--space) * .6); } .pad-m { padding: calc(var(--space) * 1.2); } .pad-l { padding: calc(var(--space) * 2.4); }
+.tone-surface { background: var(--c-surface); }
+.tone-primary { background: var(--c-primary); color: var(--c-on-primary); }
+.tone-dark { background: color-mix(in srgb, var(--c-text) 92%, #000); color: var(--c-bg); }
+.tone-primary .ui-muted, .tone-dark .ui-muted { color: inherit; opacity: .8; }
+.ui-h { font-size: 20px; margin: 0 0 6px; }
+.ui-muted { color: var(--c-muted); }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.ui-actions { display: flex; flex-wrap: wrap; gap: calc(var(--space) * .7); margin-top: calc(var(--space) * 1.6); }
+.ui-badge { display: inline-block; font-size: 12px; font-weight: 700; color: var(--c-accent); margin-bottom: 2px; }
+
+/* nav */
+.ui-nav { grid-column: 1 / -1; margin: 0 calc(var(--space) * -1.6); border-radius: 0; border-bottom: 1px solid var(--c-line); }
+.ui-nav.pad-m { padding: calc(var(--space) * .9) calc(var(--space) * 1.6); }
+.ui-nav-in { display: flex; align-items: center; gap: calc(var(--space) * .8); max-width: 1180px; margin: 0 auto; }
+.ui-logo { height: 30px; width: auto; }
+.ui-brand { font-size: 17px; letter-spacing: -.2px; }
+.ui-brand-sub { font-size: 13px; color: var(--c-muted); }
+.ui-links { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+.ui-links button { font: inherit; background: none; border: 0; color: inherit; padding: 7px 12px; border-radius: calc(var(--radius) * .7); cursor: pointer; }
+.ui-links button[aria-current="page"] { background: var(--c-soft); color: var(--c-primary); font-weight: 700; }
+.v-transparent.ui-nav { border-bottom: 0; background: transparent; }
+
+/* hero */
+.ui-hero { padding: 0; overflow: hidden; }
+.ui-hero-in { display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; min-height: 320px; }
+.ui-hero-text { padding: calc(var(--space) * 3) calc(var(--space) * 2.6); }
+.ui-eyebrow { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--c-accent); }
+.ui-hero-title { margin: 0; font-size: clamp(32px, 5vw, 60px); line-height: 1.1; letter-spacing: -1px; color: var(--c-primary); }
+.ui-hero-sub { margin: 14px 0 0; font-size: 21px; font-weight: 700; }
+.ui-hero-body { margin: 14px 0 0; color: var(--c-muted); max-width: 560px; }
+.ui-hero-media { position: relative; align-self: stretch; }
+.ui-hero-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ui-bubble { position: absolute; top: 18%; right: 8%; background: var(--c-bg); color: var(--c-text); border-radius: 18px; padding: 12px 18px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); max-width: 220px; }
+.ui-bubble::after { content: ""; position: absolute; left: 22px; bottom: -10px; border: 10px solid transparent; border-top-color: var(--c-bg); border-bottom: 0; }
+.ui-bubble strong { display: block; color: var(--c-primary); }
+.ui-bubble span { font-size: 13px; color: var(--c-muted); }
+.v-banner .ui-hero-in { grid-template-columns: 1fr; position: relative; background: var(--c-primary) center / cover no-repeat; color: var(--c-on-primary); }
+.v-banner .ui-hero-title, .v-banner .ui-hero-body { color: inherit; }
+.v-banner .ui-bubble { top: auto; bottom: 18%; }
+.v-center .ui-hero-in { grid-template-columns: 1fr; text-align: center; justify-items: center; }
+.v-center .ui-actions { justify-content: center; }
+.v-center .ui-hero-img { max-height: 280px; width: auto; }
+@media (max-width: 760px) { .ui-hero-in { grid-template-columns: 1fr; } .ui-hero-media { min-height: 220px; } .ui-hero-text { padding: calc(var(--space) * 2); } }
+
+/* panel, cards */
+.ui-card { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: calc(var(--radius) * 1.2); padding: calc(var(--space) * 1.6); height: 100%; }
+.ui-panel .ui-card { min-height: 220px; }
+.ui-panel { padding: 0; }
+.ui-panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: calc(var(--space) * 1.2); }
+.ui-panel-head .ui-h { margin: 0; color: var(--c-primary); }
+.ui-panel-head > :nth-child(2), .ui-panel-head > .btn { margin-left: auto; }
+.ui-panel-head > .ui-muted + .btn { margin-left: 8px; }
+.ui-row { display: flex; flex-direction: column; padding: calc(var(--space) * .8) 0; border-bottom: 1px solid var(--c-line); }
+.ui-row:last-child { border-bottom: 0; }
+.ui-empty { border: 1.5px dashed var(--c-line); border-radius: var(--radius); padding: calc(var(--space) * 1.6); }
+.ui-empty p { color: var(--c-muted); margin: 6px 0 12px; }
+.ui-cards { display: grid; gap: calc(var(--space) * 1.2); }
+.ui-cards.cols-1 { grid-template-columns: 1fr; } .ui-cards.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.ui-cards.cols-3 { grid-template-columns: repeat(3, 1fr); } .ui-cards.cols-4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 760px) { .ui-cards[class*="cols-"] { grid-template-columns: 1fr; } }
+.ui-cards h3 { margin: 4px 0 6px; font-size: 17px; }
+.ui-card-img { width: 100%; height: 140px; object-fit: cover; border-radius: var(--radius); margin-bottom: 10px; }
+.v-list .ui-cards { grid-template-columns: 1fr; }
+
+/* wizard (기존 app-* 클래스를 블록 안에서 씀) */
+.ui-wizard .app-body { max-width: none; padding: 0; }
+
+/* text, image, callout, stats, footer */
+.ui-text p { margin: 0 0 10px; }
+.ui-image figure { margin: 0; }
+.ui-img { width: 100%; border-radius: var(--radius); display: block; }
+.v-cover .ui-img { height: 260px; object-fit: cover; }
+.ui-callout { border-radius: var(--radius); padding: var(--space) calc(var(--space) * 1.2); background: var(--c-soft); border-left: 0; }
+.v-warn .ui-callout { background: color-mix(in srgb, #E0962F 16%, var(--c-bg)); }
+.v-success .ui-callout { background: color-mix(in srgb, #1E7A46 14%, var(--c-bg)); }
+.ui-callout p { margin: 4px 0 0; }
+.ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space); }
+.ui-stats strong { display: block; font-size: 30px; color: var(--c-primary); line-height: 1.2; }
+.ui-footer { text-align: center; }
 </script>
 <!-- theme:end -->
 <script>
@@ -480,7 +699,7 @@ const DESIGNS = {
 const FONTS = ['Noto Sans KR', 'IBM Plex Sans KR'];
 const ROLES = { logo: '로고 (머리글)', hero: '대표 이미지 (상단 배너)', character: '캐릭터 (안내 문장 옆)', illustration: '삽화 (화면 안)' };
 const MAX_ASSET = 2 * 1024 * 1024;
-function newDesign(key) { const d = structuredClone(DESIGNS[key]); delete d.label; return { template: key, ...d, assets: [] }; }
+function newDesign(key) { const d = structuredClone(DESIGNS[key]); delete d.label; delete d.layout; delete d.header; return { template: key, ...d, css: '', assets: [] }; }
 let storageFull = false;
 const KEY = 'moco-app-spec-draft';
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'multiselect', 'list', 'file'];
@@ -491,11 +710,12 @@ const PII = /^(이름|성명|성함|실명|연락처|전화|전화번호|휴대�
 const blank = () => ({
   id: '', name: '', version: '1', purpose: '', users: '',
   steps: [{ id: 'step1', title: '', guide: '', fields: [], actions: [] }],
-  templates: [], sources: [], exports: [], notes: '', constraints: defaults(), design: newDesign('teal'),
+  templates: [], sources: [], exports: [], notes: '', constraints: defaults(), design: newDesign('teal'), ui: MocoBlocks.defaultUi(''),
 });
 let S = load() || blank();
 S.constraints = { ...defaults(), ...(S.constraints || {}) };
 S.design = { ...newDesign('teal'), ...(S.design || {}) };
+if (!S.ui) S.ui = MocoBlocks.defaultUi(S.name);
 
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && Array.isArray(v.steps) ? v : null; } catch { return null; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); storageFull = false; } catch { storageFull = true; } }
@@ -539,7 +759,7 @@ function add(path, text) { return h('button', { type: 'button', text, data: { ac
 /* ---------- render ---------- */
 function render() {
   const form = document.getElementById('form');
-  form.replaceChildren(constraintsSection(), basics(), designSection(), steps(), templates(), exportsSection());
+  form.replaceChildren(constraintsSection(), basics(), designSection(), uiSection(), steps(), templates(), exportsSection());
   update();
 }
 function constraintsSection() {
@@ -605,8 +825,9 @@ function designSection() {
       pick('글꼴', 'design.font', FONTS),
       field('모서리 둥글기 (0~24)', 'design.radius', { type: 'number', kind: 'int' }),
       pick('간격', 'design.density', ['compact', 'cozy', 'comfortable'], { compact: '좁게', cozy: '보통', comfortable: '넓게' }),
-      pick('단계 배치', 'design.layout', ['top', 'side', 'cards'], { top: '위쪽 단계 표시', side: '왼쪽 단계 목록', cards: '가운데 카드' }),
-      pick('머리글', 'design.header', ['plain', 'hero'], { plain: '기본 (로고·제목)', hero: '대표 이미지 배너' })),
+      ),
+    field('사용자 CSS (자유롭게 꾸미기)', 'design.css', { type: 'textarea', rows: 6, ph: '.ui-hero-title { background: linear-gradient(90deg, var(--c-primary), var(--c-accent)); -webkit-background-clip: text; color: transparent; }\n.ui-hero { background: #1B1A17; }' }),
+    h('p', { class: 'hint', text: '블록 클래스(ui-hero, ui-panel, ui-card, ui-badge, ui-nav, v-변형, span-너비, tone-바탕…)와 색 토큰(var(--c-primary) 등)을 써서 무엇이든 꾸밀 수 있습니다. 외부 url()·@import·expression은 막힙니다. 이미지는 블록의 이미지 칸으로 넣습니다.' }),
     h('h2', { text: '이미지 등록', style: 'font-size:15px;margin-top:14px' }),
     h('p', { class: 'hint', text: 'png·jpg·webp·svg, 1개 2MB 이하. 사진은 등록할 때 다시 저장해 촬영 위치 같은 메타데이터를 지웁니다. 참가자나 실존 인물 사진은 동의 없이 올리지 않습니다.' }),
     h('div', { class: 'bar' },
@@ -636,22 +857,62 @@ function askBox() {
     h('div', { class: 'chips' }, ...examples.map(x => h('button', { type: 'button', text: x, data: { act: 'design-example', key: x } }))),
     h('ul', { class: 'log' }, ...designLog.slice(-8).reverse().map(([ok, t]) => h('li', { class: ok ? '' : 'no', text: t }))));
 }
-const snap = () => { const { assets, ...rest } = S.design; return structuredClone(rest); };
-function restore(x) { S.design = { ...S.design, ...structuredClone(x) }; }
-function applyPatch(patch, source) {
-  const next = snap(), notes = [], ignored = [];
+const snap = () => { const { assets, ...rest } = S.design; return structuredClone({ design: rest, ui: S.ui }); };
+function restore(x) { S.design = { ...S.design, ...structuredClone(x.design) }; S.ui = structuredClone(x.ui); }
+const CSS_UNSAFE = /@import|expression\s*\(|javascript:|vbscript:|behavior\s*:|-moz-binding|<\/?(?:style|script)|url\(\s*["']?\s*(?!data:image\/|data:font\/|assets\/|\.\/assets\/|\/_moco\/)[^)]*\)/i;
+const cssProblem = css => { const m = String(css || '').replace(/\/\*[\s\S]*?\*\//g, '').match(CSS_UNSAFE); return m ? m[0].slice(0, 40) : ''; };
+function typeOf(word) { return Object.entries({ hero: /히어로|메인 ?배너|대표 ?화면/, nav: /상단 ?메뉴|메뉴|내비/, panel: /패널/, cards: /카드/, text: /글 ?블록|본문|설명 ?글/, image: /이미지 ?블록|사진/, callout: /안내 ?상자|알림 ?상자|콜아웃/, stats: /통계|숫자/, footer: /푸터|바닥글/, heading: /구역 ?제목|소제목/, wizard: /단계 ?진행|입력 ?단계/ }).find(([, rx]) => rx.test(word))?.[0]; }
+function applyOps(ui, ops, notes) {
+  const errs = [];
+  for (const op of (ops || []).slice(0, 12)) {
+    const pg = ui.pages.find(p => p.id === op.page) || ui.pages[uiPage] || ui.pages[0];
+    const B = pg.blocks;
+    if (op.op === 'add' && op.block && BT[op.block.type]) {
+      const blk = { type: op.block.type, props: {}, ...structuredClone(op.block) };
+      const at = Number.isInteger(op.index) ? Math.max(0, Math.min(B.length, op.index)) : B.length;
+      B.splice(at, 0, blk); notes.push(`${pg.title || pg.id}: ${BT[blk.type].label} 블록 추가`);
+    } else if (op.op === 'remove' && B[op.index]) { notes.push(`${pg.title || pg.id}: ${BT[B[op.index].type]?.label || B[op.index].type} 블록 삭제`); B.splice(op.index, 1); }
+    else if (op.op === 'move' && B[op.index] && Number.isInteger(op.to)) { const [x] = B.splice(op.index, 1); B.splice(Math.max(0, Math.min(B.length, op.to)), 0, x); notes.push(`${pg.title || pg.id}: ${BT[x.type]?.label} 블록 이동`); }
+    else if (op.op === 'update' && B[op.index] && op.set) {
+      const blk = B[op.index];
+      for (const k of ['variant', 'span', 'tone', 'pad', 'className']) if (k in op.set) { blk[k] = op.set[k]; notes.push(`${BT[blk.type]?.label} ${k} → ${op.set[k]}`); }
+      if (op.set.props && typeof op.set.props === 'object') { blk.props = { ...(blk.props || {}), ...op.set.props }; notes.push(`${BT[blk.type]?.label} ${Object.keys(op.set.props).join('·')} 변경`); }
+    } else if (op.op === 'addPage' && op.newPage && /^[a-z][a-z0-9-]{0,39}$/.test(op.newPage.id || '') && !ui.pages.some(p => p.id === op.newPage.id)) {
+      ui.pages.push({ id: op.newPage.id, title: String(op.newPage.title || op.newPage.id).slice(0, 30), blocks: [{ type: 'nav', props: {} }] }); notes.push(`화면 ${op.newPage.id} 추가`);
+    } else errs.push(`이해하지 못한 블록 작업: ${JSON.stringify(op).slice(0, 60)}`);
+  }
+  const ids = new Set(S.design.assets.map(a => a.id));
+  ui.pages.forEach(p => p.blocks.forEach(b => Object.entries(b.props || {}).forEach(([k, v]) => {
+    const f = BT[b.type]?.fields[k];
+    if (f?.type === 'asset' && v && !ids.has(v)) errs.push(`등록하지 않은 이미지 ${v}`);
+    if (f?.type === 'items') (v || []).forEach(it => Object.entries(it || {}).forEach(([ik, iv]) => { if (f.fields[ik]?.type === 'asset' && iv && !ids.has(iv)) errs.push(`등록하지 않은 이미지 ${iv}`); }));
+  })));
+  return [...errs, ...MocoBlocks.validate(ui)];
+}
+function applyPatch(patch, source, ops, css) {
+  const next = snap(), notes = [], ignored = [], d = next.design;
   for (const [k, v] of Object.entries(patch || {})) {
     if (k === 'tokens' && v && typeof v === 'object') {
       for (const [t, c] of Object.entries(v)) {
-        if (!(t in next.tokens)) ignored.push(t); else if (!HEX.test(c)) ignored.push(`${t}=${String(c).slice(0, 20)}`);
-        else if (next.tokens[t].toUpperCase() !== c.toUpperCase()) { notes.push(`${LABEL[t]} ${next.tokens[t]} → ${c.toUpperCase()}`); next.tokens[t] = c.toUpperCase(); }
+        if (!(t in d.tokens)) ignored.push(t); else if (!HEX.test(c)) ignored.push(`${t}=${String(c).slice(0, 20)}`);
+        else if (d.tokens[t].toUpperCase() !== c.toUpperCase()) { notes.push(`${LABEL[t]} ${d.tokens[t]} → ${c.toUpperCase()}`); d.tokens[t] = c.toUpperCase(); }
       }
-    } else if (k === 'font' && FONTS.includes(v)) { if (next.font !== v) { notes.push(`${LABEL[k]} ${next.font} → ${v}`); next.font = v; } }
-    else if (k === 'radius' && Number.isInteger(v) && v >= 0 && v <= 24) { if (next.radius !== v) { notes.push(`${LABEL[k]} ${next.radius} → ${v}`); next.radius = v; } }
-    else if ({ density: ['compact', 'cozy', 'comfortable'], layout: ['top', 'side', 'cards'], header: ['plain', 'hero'] }[k]?.includes(v)) { if (next[k] !== v) { notes.push(`${LABEL[k]} ${next[k]} → ${v}`); next[k] = v; } }
+    } else if (k === 'font' && FONTS.includes(v)) { if (d.font !== v) { notes.push(`${LABEL[k]} ${d.font} → ${v}`); d.font = v; } }
+    else if (k === 'radius' && Number.isInteger(v) && v >= 0 && v <= 24) { if (d.radius !== v) { notes.push(`${LABEL[k]} ${d.radius} → ${v}`); d.radius = v; } }
+    else if (k === 'density' && ['compact', 'cozy', 'comfortable'].includes(v)) { if (d.density !== v) { notes.push(`${LABEL[k]} ${d.density} → ${v}`); d.density = v; } }
     else ignored.push(k);
   }
-  const tk = next.tokens;
+  if (css && css.text) {
+    const bad = cssProblem(css.text);
+    if (bad) { designLog.push([false, `[${source}] CSS 적용 안 함 — 허용되지 않는 구문 ${bad} [css]`]); }
+    else if ((css.mode === 'replace' ? css.text : (d.css || '') + '\n' + css.text).length > 30000) designLog.push([false, `[${source}] CSS가 30000자를 넘어 적용 안 함`]);
+    else { d.css = css.mode === 'replace' ? css.text : `${(d.css || '').trim()}\n${css.text}`.trim(); notes.push(`사용자 CSS ${css.mode === 'replace' ? '교체' : '추가'} (${css.text.length}자)`); }
+  }
+  if (ops && ops.length) {
+    const errs = applyOps(next.ui, ops, notes);
+    if (errs.length) { designLog.push([false, `[${source}] 화면 구성 변경 안 함 — ${errs.slice(0, 3).join(' / ')} [blocks]`]); return false; }
+  }
+  const tk = d.tokens;
   if (contrast(tk.text, tk.background) < 4.5 || contrast(tk.text, tk.surface) < 4.5) {
     designLog.push([false, `[${source}] 적용 안 함 — 글자 대비가 4.5:1 아래로 떨어짐 (배경 ${contrast(tk.text, tk.background).toFixed(1)}:1, 면 ${contrast(tk.text, tk.surface).toFixed(1)}:1) [design-kit]`]);
     return false;
@@ -659,7 +920,7 @@ function applyPatch(patch, source) {
   if (ignored.length) designLog.push([false, `[${source}] 허용되지 않은 값은 무시함: ${ignored.join(', ')}`]);
   if (!notes.length) { designLog.push([false, `[${source}] 바뀐 값 없음`]); return false; }
   hist.past.push(snap()); hist.future = []; if (hist.past.length > 30) hist.past.shift();
-  next.template = 'custom'; restore(next);
+  d.template = 'custom'; restore(next);
   designLog.push([true, `[${source}] ${notes.join(' · ')}`]);
   return true;
 }
@@ -667,14 +928,32 @@ const mixHex = (a, b, t) => '#' + [0, 1, 2].map(i => { const x = parseInt(a.slic
 const COLORS = [[/빨간|빨강|레드/, '#C0392B'], [/주황|오렌지/, '#C2570C'], [/노란|노랑|옐로/, '#A27C00'], [/연두|라임/, '#5B8C1A'], [/초록|녹색|그린/, '#1E7A46'], [/청록|틸/, '#0F6E6A'], [/하늘/, '#1F7AB5'], [/파란|파랑|블루/, '#1F5FAD'], [/남색|네이비|감색/, '#2F3C7E'], [/보라|퍼플/, '#6C3FB5'], [/분홍|핑크/, '#C2185B'], [/갈색|브라운/, '#7B4B2A'], [/회색|그레이/, '#5B6B6C'], [/검정|검은|블랙/, '#212121']];
 const MOODS = [[/따뜻|포근/, { primary: '#A2442F', accent: '#C27C0E' }], [/차분|신뢰|안정/, { primary: '#2F3C7E', accent: '#5E8C7A' }], [/활기|경쾌|발랄/, { primary: '#C2185B', accent: '#1F7AB5' }], [/깔끔|미니멀|심플/, { primary: '#212121', accent: '#0F6E6A' }], [/자연|싱그/, { primary: '#1E7A46', accent: '#A27C00' }]];
 function quickParse(text) {
-  const d = snap(), changes = {}, tokens = {}, unknown = [];
+  const st = snap(), d = st.design, changes = {}, tokens = {}, unknown = [], ops = [];
+  const page = S.ui.pages[uiPage] || S.ui.pages[0], find = t => page.blocks.findIndex(b => b.type === t);
   for (const raw of text.split(/,|\n|그리고|하고|및|\s+또\s+/)) {
     const c = raw.trim(); if (!c) continue; let hit = false;
-    if (/어둡게|다크|어두운/.test(c)) { Object.assign(tokens, { background: '#121A1A', surface: '#1C2727', text: '#E6EFED' }); if (contrast(d.tokens.primary, '#121A1A') < 3) tokens.primary = mixHex(d.tokens.primary, '#FFFFFF', .45); hit = true; }
-    else if (/밝게|라이트|흰 ?배경|하얗게/.test(c)) { Object.assign(tokens, { background: '#FFFFFF', surface: mixHex(d.tokens.primary, '#FFFFFF', .93), text: '#1B2A2B' }); hit = true; }
+    const quoted = c.match(/['"“‘](.+?)['"”’]/)?.[1];
+    const bt = typeOf(c);
+    if (bt && /추가|넣어|만들|붙여/.test(c)) {
+      const at = bt === 'nav' ? 0 : bt === 'hero' ? (find('nav') + 1) : page.blocks.length;
+      const props = bt === 'hero' ? { title: S.name || '앱 이름', subtitle: S.purpose ? S.purpose.slice(0, 120) : '', buttons: [{ label: '시작하기', style: 'primary', arrow: true }] } : bt === 'stats' ? { items: [{ value: '3일', label: '워크숍 일정' }, { value: '20명', label: '참가자' }] } : bt === 'cards' ? { columns: '3', items: [{ title: '첫 번째' }, { title: '두 번째' }, { title: '세 번째' }] } : bt === 'callout' ? { title: '안내', text: quoted || '안내 문장을 적어 주세요.' } : bt === 'footer' ? { text: quoted || S.name || '' } : bt === 'panel' ? { title: quoted || '패널' } : {};
+      ops.push({ op: 'add', page: page.id, index: at, block: { type: bt, variant: /배너/.test(c) && bt === 'hero' ? 'banner' : undefined, props } }); hit = true;
+    } else if (bt && /빼|지워|없애|삭제|제거/.test(c) && find(bt) >= 0) { ops.push({ op: 'remove', page: page.id, index: find(bt) }); hit = true; }
+    const cols = c.match(/(\d)\s*열/); if (cols && find('cards') >= 0 && +cols[1] >= 1 && +cols[1] <= 4) { ops.push({ op: 'update', page: page.id, index: find('cards'), set: { props: { columns: cols[1] } } }); hit = true; }
+    if (quoted && find('hero') >= 0) {
+      const key = /부제/.test(c) ? 'subtitle' : /본문|설명/.test(c) ? 'body' : /버튼/.test(c) ? 'button' : /제목/.test(c) ? 'title' : null;
+      if (key === 'button') { const hb = page.blocks[find('hero')]; const btns = structuredClone(hb.props?.buttons || [{ style: 'primary' }]); btns[0] = { ...btns[0], label: quoted.slice(0, 30) }; ops.push({ op: 'update', page: page.id, index: find('hero'), set: { props: { buttons: btns } } }); hit = true; }
+      else if (key) { ops.push({ op: 'update', page: page.id, index: find('hero'), set: { props: { [key]: quoted } } }); hit = true; }
+    }
+    if (/왼쪽|사이드|옆에/.test(c) && find('wizard') >= 0) { ops.push({ op: 'update', page: page.id, index: find('wizard'), set: { variant: 'side' } }); hit = true; }
+    else if (/위쪽|상단/.test(c) && !bt && find('wizard') >= 0) { ops.push({ op: 'update', page: page.id, index: find('wizard'), set: { variant: 'top' } }); hit = true; }
+    if (/배너/.test(c) && !(bt && /추가|넣어|만들/.test(c)) && find('hero') >= 0) { ops.push({ op: 'update', page: page.id, index: find('hero'), set: { variant: 'banner' } }); hit = true; }
+    if (/나란히|양옆|두 칸/.test(c)) { page.blocks.forEach((b, i) => { if (b.type === 'panel') ops.push({ op: 'update', page: page.id, index: i, set: { span: 'half' } }); }); hit = ops.length > 0; }
+    if (!hit && /어둡게|다크|어두운/.test(c)) { Object.assign(tokens, { background: '#121A1A', surface: '#1C2727', text: '#E6EFED' }); if (contrast(d.tokens.primary, '#121A1A') < 3) tokens.primary = mixHex(d.tokens.primary, '#FFFFFF', .45); hit = true; }
+    else if (!hit && /밝게|라이트|흰 ?배경|하얗게/.test(c)) { Object.assign(tokens, { background: '#FFFFFF', surface: mixHex(d.tokens.primary, '#FFFFFF', .93), text: '#1B2A2B' }); hit = true; }
     const color = !hit && COLORS.find(([rx]) => rx.test(c));
     if (color) {
-      const key = /강조|포인트/.test(c) ? 'accent' : /배경/.test(c) ? 'background' : /글자|글씨|텍스트/.test(c) ? 'text' : /면|카드|안내/.test(c) ? 'surface' : 'primary';
+      const key = /강조|포인트/.test(c) ? 'accent' : /배경/.test(c) ? 'background' : /글자|글씨|텍스트/.test(c) ? 'text' : /면 ?색|카드 ?색/.test(c) ? 'surface' : 'primary';
       tokens[key] = key === 'background' ? mixHex(color[1], '#FFFFFF', .93) : key === 'surface' ? mixHex(color[1], '#FFFFFF', .88) : color[1]; hit = true;
     }
     const mood = !hit && MOODS.find(([rx]) => rx.test(c)); if (mood) { Object.assign(tokens, mood[1]); hit = true; }
@@ -682,37 +961,38 @@ function quickParse(text) {
     if (/각지|각진|네모|직각/.test(c)) { changes.radius = 2; hit = true; }
     if (/넓게|여유|시원/.test(c)) { changes.density = 'comfortable'; hit = true; }
     if (/좁게|촘촘|빽빽|조밀/.test(c)) { changes.density = 'compact'; hit = true; }
-    if (/왼쪽|사이드|옆에/.test(c)) { changes.layout = 'side'; hit = true; }
-    else if (/위쪽|상단|위에/.test(c)) { changes.layout = 'top'; hit = true; }
-    else if (/카드|가운데/.test(c) && !color) { changes.layout = 'cards'; hit = true; }
-    if (/배너|대표 ?이미지|히어로/.test(c)) { changes.header = /없애|빼|지워|없이|기본/.test(c) ? 'plain' : 'hero'; hit = true; }
     if (/ibm|플렉스|plex/i.test(c)) { changes.font = 'IBM Plex Sans KR'; hit = true; }
     if (/노토|noto/i.test(c)) { changes.font = 'Noto Sans KR'; hit = true; }
     if (!hit) unknown.push(c);
   }
   if (Object.keys(tokens).length) changes.tokens = tokens;
-  return { changes, unsupported: unknown.join(', ') };
+  return { changes, ops, unsupported: unknown.join(', ') };
 }
+function catalog() { return Object.entries(BT).map(([k, d]) => `${k}(${d.label}; 변형 ${d.variants.join('/')}; 속성 ${Object.keys(d.fields).join(',') || '없음'})`).join('\n'); }
 async function askDesign() {
   const req = designReq.trim(); if (!req) return;
   if (req.length > 500) { designLog.push([false, '요청은 500자 이하로 적어 주세요']); return render(); }
   let result;
   if (AI_READY) {
     try {
-      const { json } = await window.moco.ai.ask({ template: 'design-edit', vars: { request: req, current: JSON.stringify(snap()) } });
-      result = { changes: json.changes, unsupported: json.unsupported, summary: json.summary, source: 'AI' };
+      const st = snap();
+      const { json } = await window.moco.ai.ask({ template: 'design-edit', vars: {
+        request: req, current: JSON.stringify({ ...st.design, css: (st.design.css || '').slice(0, 2000) }).slice(0, 4000),
+        screens: JSON.stringify(st.ui).slice(0, 8000), catalog: catalog(), page: (S.ui.pages[uiPage] || S.ui.pages[0]).id,
+        assets: S.design.assets.map(a => `${a.id}(${ROLES[a.role] || a.role})`).join(', ') || '없음' } });
+      result = { changes: json.changes, ops: json.ops, css: json.css, unsupported: json.unsupported, source: 'AI' };
     } catch (e) { designLog.push([false, `AI 요청 실패 (${e.code || 'server'}) — 빠른 명령으로 해석합니다`]); }
   }
   if (!result) result = { ...quickParse(req), source: '빠른 명령' };
-  const ok = applyPatch(result.changes, result.source);
-  if (result.unsupported) designLog.push([false, `[${result.source}] 바꾸지 못한 요청: ${result.unsupported}${AI_READY ? '' : ' — 색·모서리·간격·배치·배너·글꼴·어둡게/밝게만 알아듣습니다'}`]);
+  const ok = applyPatch(result.changes, result.source, result.ops, result.css);
+  if (result.unsupported) designLog.push([false, `[${result.source}] 바꾸지 못한 요청: ${result.unsupported}${AI_READY ? '' : ' — 오프라인에서는 색·모서리·간격·글꼴·어둡게/밝게, 블록 추가·삭제, 히어로 제목·버튼 문구, 카드 열 수, 배치만 알아듣습니다. 자유로운 CSS는 관리자 페이지의 AI나 사용자 CSS 칸으로 바꿉니다'}`]);
   if (ok) { designReq = ''; }
   render();
 }
 
 /* ---------- live preview (sandboxed, no scripts) ---------- */
 const DEVICES = { desktop: ['데스크톱', 1024], tablet: ['태블릿', 768], mobile: ['모바일', 375] };
-let pv = { device: 'desktop', step: 0 }, pvTimer;
+let pv = { device: 'desktop', step: 0, page: 0 }, pvTimer;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function lum(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0); }
 function contrast(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }
@@ -724,10 +1004,8 @@ function sample(t, action) {
   return Array.from({ length: action.result === 'text' ? 1 : n }, (_, k) => Object.fromEntries(fields.map((f, j) =>
     [f.name, j === 0 && t?.examples?.[k] ? t.examples[k] : f.type === 'enum' && f.values?.length ? f.values[k % f.values.length] : `${f.desc || f.name} 예시 ${k + 1}`])));
 }
-function previewHtml() {
-  const d = S.design, tk = d.tokens, st = S.steps[pv.step] || S.steps[0];
-  const tokens = `:root{--c-primary:${tk.primary};--c-on-primary:${onColor(tk.primary)};--c-accent:${tk.accent};--c-bg:${tk.background};--c-surface:${tk.surface};--c-text:${tk.text};--radius:${Number(d.radius) || 0}px;--font:"${d.font}";}`;
-  const logo = asset('logo'), hero = asset('hero'), ch = asset('character'), ill = asset('illustration');
+function wizardHtml(variant) {
+  const st = S.steps[pv.step] || S.steps[0], ch = asset('character');
   const fieldHtml = f => {
     const label = `<span>${esc(f.label || f.id)}${f.required ? ' *' : ''}</span>`;
     if (f.type === 'textarea') return `<label class="app-field">${label}<textarea rows="3"></textarea></label>`;
@@ -746,22 +1024,29 @@ function previewHtml() {
     return `<section class="app-results result-list">${items.map(r => `<div class="app-item"><span style="flex:1">${esc(r[keys[0]])}</span>${tag}</div>`).join('')}</section>`;
   }).join('');
   const buttons = (st?.actions || []).flatMap((a, i) => [`<button class="btn${i ? ' sub' : ''}">${esc(a.label || '실행')}</button>`, a.addMore ? '<button class="btn sub">더 추천받기</button>' : '']).join('');
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
-<style>${THEME_CSS}</style><style id="design-tokens">${tokens}</style></head>
-<body class="layout-${esc(d.layout)} header-${esc(d.header)} density-${esc(d.density)}">
-<header class="app-header">${logo ? `<img class="app-logo" src="${logo.data}" alt="${esc(logo.alt)}">` : ''}<h1 class="app-title">${esc(S.name || '앱 이름')}</h1><span class="app-save">저장됨</span></header>
-<div class="app-hero${hero ? ' has-image' : ''}"${hero ? ` style="background-image:url('${hero.data}')"` : ''}><h2>${esc(S.name || '앱 이름')}</h2><p>${esc(S.purpose || '앱의 목적이 여기에 보입니다.')}</p></div>
-<div class="app-body"><nav class="app-steps">${S.steps.map((x, i) => `<button${i === pv.step ? ' aria-current="step"' : ''}>${i + 1}. ${esc(x.title || x.id)}</button>`).join('')}</nav>
+  return `<div class="app-body"><nav class="app-steps">${S.steps.map((x, i) => `<button${i === pv.step ? ' aria-current="step"' : ''}>${i + 1}. ${esc(x.title || x.id)}</button>`).join('')}</nav>
 <main class="app-main"><div class="app-guide">${ch ? `<img class="app-character" src="${ch.data}" alt="${esc(ch.alt)}">` : ''}<p>${esc(st?.guide || '단계 안내 문장이 여기에 보입니다.')}</p></div>
-${ill ? `<p><img src="${ill.data}" alt="${esc(ill.alt)}" style="max-height:160px"></p>` : ''}
-<form class="app-fields">${(st?.fields || []).map(fieldHtml).join('')}</form>
-<div class="app-actions">${buttons}</div>${results}</main></div></body></html>`;
+<form class="app-fields">${(st?.fields || []).map(fieldHtml).join('')}</form><div class="app-actions">${buttons}</div>${results}</main></div>`;
+}
+function previewHtml() {
+  const d = S.design, tk = d.tokens, page = S.ui.pages[pv.page] || S.ui.pages[0];
+  const tokens = `:root{--c-primary:${tk.primary};--c-on-primary:${onColor(tk.primary)};--c-accent:${tk.accent};--c-bg:${tk.background};--c-surface:${tk.surface};--c-text:${tk.text};--radius:${Number(d.radius) || 0}px;--font:"${d.font}";}`;
+  const assets = Object.fromEntries(d.assets.map(a => [a.id, { src: a.data, alt: a.alt }]));
+  const css = cssProblem(d.css) ? '' : String(d.css || '').replace(/<\//g, '');
+  const body = MocoBlocks.validate(S.ui).length ? '<p style="padding:20px">화면 구성에 오류가 있어 미리볼 수 없습니다. 점검 목록을 확인하세요.</p>'
+    : MocoBlocks.render(S.ui, page.id, { name: S.name || '앱 이름', page: page.id, assets, wizard: wizardHtml });
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<style>${THEME_CSS}</style><style id="design-tokens">${tokens}</style><style id="app-css">${css}</style></head>
+<body class="density-${esc(d.density)}">${body}</body></html>`;
 }
 function renderPreview() {
   const dev = document.getElementById('pv-devices'), stp = document.getElementById('pv-steps');
   dev.replaceChildren(...Object.entries(DEVICES).map(([k, [label]]) => h('button', { type: 'button', text: label, 'aria-pressed': String(pv.device === k), data: { act: 'pv-device', key: k } })));
   if (pv.step >= S.steps.length) pv.step = 0;
-  stp.replaceChildren(...S.steps.map((x, i) => h('button', { type: 'button', text: `${i + 1}. ${x.title || x.id}`, 'aria-pressed': String(pv.step === i), data: { act: 'pv-step', key: i } })));
+  if (pv.page >= S.ui.pages.length) pv.page = 0;
+  const hasWizard = (S.ui.pages[pv.page]?.blocks || []).some(b => b.type === 'wizard');
+  stp.replaceChildren(...S.ui.pages.map((x, i) => h('button', { type: 'button', text: `화면: ${x.title || x.id}`, 'aria-pressed': String(pv.page === i), data: { act: 'pv-page', key: i } })),
+    ...(hasWizard ? S.steps.map((x, i) => h('button', { type: 'button', class: 'x', text: `단계 ${i + 1}. ${x.title || x.id}`, 'aria-pressed': String(pv.step === i), data: { act: 'pv-step', key: i } })) : []));
   const frame = document.getElementById('pv-frame'), iframe = document.getElementById('preview-frame');
   const w = DEVICES[pv.device][1], scale = Math.min(1, frame.clientWidth / w), hgt = 760;
   Object.assign(iframe.style, { width: `${w}px`, height: `${hgt}px`, transform: `scale(${scale})`, left: `${Math.max(0, (frame.clientWidth - w * scale) / 2)}px` });
@@ -799,10 +1084,69 @@ async function addAsset(file) {
 }
 document.addEventListener('change', ev => { if (ev.target.id === 'asset-file' && ev.target.files[0]) { addAsset(ev.target.files[0]).catch(() => { document.getElementById('asset-msg').textContent = '이미지를 읽지 못했습니다.'; }); ev.target.value = ''; } });
 
+/* ---------- screens & blocks ---------- */
+let uiPage = 0;
+const BT = MocoBlocks.TYPES;
+function assetOptions() { return ['', ...S.design.assets.map(a => a.id)]; }
+function propEditor(path, f) {
+  if (f.type === 'text') return field(f.label, path);
+  if (f.type === 'textarea') return field(f.label, path, { type: 'textarea', rows: 2 });
+  if (f.type === 'asset') return field(f.label, path, { type: 'select', options: assetOptions(), labels: { '': '없음' } });
+  if (f.type === 'select') return field(f.label, path, { type: 'select', options: f.options });
+  const list = get(path) || [];
+  if (f.type === 'buttons') return h('div', {}, h('label', { text: f.label }), h('div', { class: 'tbl' }, h('table', {},
+    h('tr', {}, ...['문구', '이동할 화면', '모양', '화살표', ''].map(x => h('th', { text: x }))),
+    ...list.map((_, n) => h('tr', {},
+      cell(`${path}.${n}.label`), cell(`${path}.${n}.to`, { type: 'select', options: ['', ...S.ui.pages.map(p => p.id)], labels: { '': '없음' } }),
+      cell(`${path}.${n}.style`, { type: 'select', options: ['primary', 'secondary'], labels: { primary: '주 버튼', secondary: '보조 버튼' } }),
+      h('td', {}, check('', `${path}.${n}.arrow`).firstChild), h('td', {}, del(path, n)))))),
+    list.length < (f.maxItems || 3) ? h('div', { class: 'bar' }, add(path, '+ 버튼')) : null);
+  const keys = Object.keys(f.fields);
+  return h('div', {}, h('label', { text: f.label }), h('div', { class: 'tbl' }, h('table', {},
+    h('tr', {}, ...keys.map(k => h('th', { text: f.fields[k].label })), h('th')),
+    ...list.map((_, n) => h('tr', {}, ...keys.map(k => f.fields[k].type === 'asset' ? cell(`${path}.${n}.${k}`, { type: 'select', options: assetOptions(), labels: { '': '없음' } }) : cell(`${path}.${n}.${k}`)), h('td', {}, del(path, n)))))),
+    list.length < (f.maxItems || 12) ? h('div', { class: 'bar' }, add(path, '+ 항목')) : null);
+}
+function uiSection() {
+  if (uiPage >= S.ui.pages.length) uiPage = 0;
+  const pi = uiPage, page = S.ui.pages[pi], base = `ui.pages.${pi}`;
+  if (page.inNav === undefined) page.inNav = true;
+  const tabs = h('div', { class: 'bar' }, ...S.ui.pages.map((x, i) => h('button', { type: 'button', text: x.title || x.id, 'aria-pressed': String(i === pi), class: i === pi ? 'primary' : '', data: { act: 'ui-page', key: i } })),
+    h('button', { type: 'button', text: '+ 화면', data: { act: 'ui-add-page' } }));
+  const blocks = page.blocks.map((b, j) => {
+    const d = BT[b.type], bp = `${base}.blocks.${j}`;
+    if (!b.props) b.props = {};
+    return h('div', { class: 'item' },
+      h('div', { class: 'item-head' }, h('strong', { text: `${j + 1}. ${d ? d.label : b.type}` }),
+        h('div', { class: 'bar', style: 'margin:0' },
+          h('button', { type: 'button', class: 'x', text: '↑', disabled: j === 0, data: { act: 'ui-move', idx: j, key: -1 } }),
+          h('button', { type: 'button', class: 'x', text: '↓', disabled: j === page.blocks.length - 1, data: { act: 'ui-move', idx: j, key: 1 } }),
+          del(`${base}.blocks`, j))),
+      h('div', { class: 'grid' },
+        field('변형', `${bp}.variant`, { type: 'select', options: d.variants }),
+        field('너비', `${bp}.span`, { type: 'select', options: MocoBlocks.SPANS, labels: { full: '전체', 'two-thirds': '2/3', half: '절반', third: '1/3' } }),
+        field('바탕', `${bp}.tone`, { type: 'select', options: MocoBlocks.TONES, labels: { default: '기본', surface: '면 색', primary: '주 색', dark: '어둡게' } }),
+        field('여백', `${bp}.pad`, { type: 'select', options: MocoBlocks.PADS, labels: { s: '작게', m: '보통', l: '크게' } }),
+        field('CSS 클래스', `${bp}.className`, { ph: 'my-hero' })),
+      ...Object.entries(d.fields).map(([k, f]) => propEditor(`${bp}.props.${k}`, f)));
+  });
+  const picker = h('select', { id: 'ui-new-type' }, ...Object.entries(BT).map(([k, d]) => h('option', { value: k, text: d.label })));
+  return h('section', {},
+    h('h2', { text: '3. 화면 구성 (요소)' }),
+    h('p', { class: 'hint', text: '화면마다 블록을 쌓아 구성합니다. 블록을 추가·삭제·이동하고, 변형·너비·바탕과 문구·이미지·버튼을 바꿉니다. 너비가 절반인 블록 두 개는 나란히 놓입니다. 입력·AI 단계는 "단계 진행" 블록 자리에 들어갑니다.' }),
+    tabs,
+    h('div', { class: 'grid', style: 'margin-top:8px' },
+      field('화면 ID', `${base}.id`), field('화면 이름 (메뉴 글자)', `${base}.title`),
+      check('상단 메뉴에 표시', `${base}.inNav`),
+      S.ui.pages.length > 1 ? h('div', {}, h('button', { type: 'button', class: 'x', text: '이 화면 삭제', data: { act: 'del', path: 'ui.pages', idx: pi } })) : null),
+    ...blocks,
+    h('div', { class: 'bar' }, picker, h('button', { type: 'button', text: '+ 블록 추가', data: { act: 'ui-add-block' } })));
+}
+
 function steps() {
   const tids = S.templates.map(t => t.id).filter(Boolean);
   return h('section', {},
-    h('h2', { text: '3. 화면 단계' }),
+    h('h2', { text: '4. 입력 단계 (단계 진행 블록)' }),
     h('p', { class: 'hint', text: '참가자가 거치는 순서대로 단계를 만들고, 단계마다 입력란과 AI 버튼을 적습니다. 이름·연락처 같은 개인정보 입력란은 만들 수 없습니다.' }),
     ...S.steps.map((st, i) => h('div', { class: 'item' },
       h('div', { class: 'item-head' }, h('strong', { text: `단계 ${i + 1}` }), del('steps', i)),
@@ -833,7 +1177,7 @@ function steps() {
 }
 function templates() {
   return h('section', {},
-    h('h2', { text: '4. 프롬프트 과제' }),
+    h('h2', { text: '5. 프롬프트 과제' }),
     h('p', { class: 'hint', text: 'AI에게 시킬 일을 적습니다. 태그·변수 문법과 보안 처리는 스킬이 만들고, 이 내용은 서버에만 저장되어 브라우저에 내려가지 않습니다. 첫 줄에 무엇을 몇 개 만드는지, 다음 줄부터 판단 순서와 규칙을 적습니다.' }),
     ...S.templates.map((t, i) => h('div', { class: 'item' },
       h('div', { class: 'item-head' }, h('strong', { text: `과제 ${i + 1}` }), del('templates', i)),
@@ -874,7 +1218,7 @@ function templates() {
 }
 function exportsSection() {
   return h('section', {},
-    h('h2', { text: '5. 내려받기' }),
+    h('h2', { text: '6. 내려받기' }),
     h('p', { class: 'hint', text: '결과를 엑셀이나 CSV로 내려받게 하려면 파일과 시트를 적습니다.' }),
     ...S.exports.map((x, i) => h('div', { class: 'item' },
       h('div', { class: 'item-head' }, h('strong', { text: `파일 ${i + 1}` }), del('exports', i)),
@@ -919,6 +1263,16 @@ function lint() {
   });
   if (dz.header === 'hero' && !asset('hero')) w('[design] 대표 이미지 배너를 골랐지만 대표 이미지가 없음 — 주 색 배경으로 보입니다');
   if (storageFull) w('브라우저 임시 저장 한도를 넘어 작업 내용이 자동 저장되지 않음 — app-spec.json을 내려받아 보관하세요');
+  MocoBlocks.validate(S.ui).forEach(x => e(`[blocks] ${x}`));
+  if (S.ui.pages.length > K.maxPages) e(`[maxPages] 화면 ${S.ui.pages.length}개 — 최대 ${K.maxPages}개`);
+  const aids = new Set(dz.assets.map(a => a.id));
+  S.ui.pages.forEach(pg => pg.blocks.forEach(b => Object.entries(b.props || {}).forEach(([k, v]) => {
+    const f = BT[b.type]?.fields[k];
+    if (f?.type === 'asset' && v && !aids.has(v)) e(`[blocks] ${pg.title || pg.id}: ${BT[b.type].label}의 이미지 ${v}가 등록되어 있지 않음`);
+  })));
+  if (S.steps.some(st => st.actions.length || st.fields.length) && !S.ui.pages.some(pg => pg.blocks.some(b => b.type === 'wizard'))) w('[blocks] 입력 단계가 있지만 어느 화면에도 "단계 진행" 블록이 없음');
+  if (cssProblem(dz.css)) e(`[css] 사용자 CSS에 허용되지 않는 구문 ${cssProblem(dz.css)} — 외부 url()·@import·expression·스크립트 금지`);
+  if ((dz.css || '').length > 30000) e('[css] 사용자 CSS는 30000자 이하');
   if (!S.steps.length) e('단계가 하나 이상 필요');
   S.steps.forEach((st, i) => {
     const at = `단계 ${i + 1}`;
@@ -1016,6 +1370,9 @@ const NEW = {
   actions: () => ({ id: '', label: '', busy: '', template: '', result: 'list', editable: true, addMore: false }),
   templates: () => ({ id: '', title: '', task: '', rules: [], inputs: [], useSources: false, style: 'ham', output: { format: 'json', listName: 'items', fields: [{ name: 'text', type: 'string', desc: '' }] }, examples: [] }),
   inputs: () => ({ name: '', label: '', type: 'string', from: '' }),
+  buttons: () => ({ label: '버튼', style: 'primary' }),
+  items: () => ({}),
+  pages: () => ({ id: 'page', title: '', blocks: [] }),
   exports: () => ({ type: 'xlsx', filename: '', sheets: [{ name: '', from: '', columns: [] }] }),
 };
 document.addEventListener('click', ev => {
@@ -1030,20 +1387,30 @@ document.addEventListener('click', ev => {
   else if (act === 'copy') navigator.clipboard?.writeText(JSON.stringify(spec(), null, 2)).then(() => { b.textContent = '복사됨'; setTimeout(() => b.textContent = '복사', 1500); });
   else if (act === 'load-pick') document.getElementById('load').click();
   else if (act === 'reset') { S = blank(); render(); }
-  else if (act === 'preset') { hist.past.push(snap()); hist.future = []; const keep = S.design.assets; S.design = { ...newDesign(b.dataset.key), assets: keep }; designLog.push([true, `[템플릿] ${DESIGNS[b.dataset.key].label} 적용`]); render(); }
+  else if (act === 'preset') {
+    hist.past.push(snap()); hist.future = []; const keep = S.design.assets, css = S.design.css, P = DESIGNS[b.dataset.key];
+    S.design = { ...newDesign(b.dataset.key), assets: keep, css };
+    S.ui.pages.forEach(pg => pg.blocks.forEach(x => { if (x.type === 'wizard') x.variant = P.layout; if (x.type === 'hero') x.variant = P.header === 'hero' ? 'banner' : 'split'; }));
+    designLog.push([true, `[템플릿] ${P.label} 적용`]); render();
+  }
   else if (act === 'design-ask') askDesign();
   else if (act === 'design-example') { designReq = b.dataset.key; askDesign(); }
   else if (act === 'design-undo' && hist.past.length) { hist.future.push(snap()); restore(hist.past.pop()); designLog.push([true, '되돌림']); render(); }
   else if (act === 'design-redo' && hist.future.length) { hist.past.push(snap()); restore(hist.future.pop()); designLog.push([true, '다시 적용']); render(); }
   else if (act === 'pv-device') { pv.device = b.dataset.key; renderPreview(); }
   else if (act === 'pv-step') { pv.step = Number(b.dataset.key); renderPreview(); }
+  else if (act === 'pv-page') { pv.page = Number(b.dataset.key); renderPreview(); }
+  else if (act === 'ui-page') { uiPage = Number(b.dataset.key); pv.page = uiPage; render(); }
+  else if (act === 'ui-add-page') { const n = S.ui.pages.length + 1; S.ui.pages.push({ id: `page${n}`, title: `화면 ${n}`, blocks: [{ type: 'nav', props: {} }] }); uiPage = pv.page = S.ui.pages.length - 1; render(); }
+  else if (act === 'ui-add-block') { const t = document.getElementById('ui-new-type').value; S.ui.pages[uiPage].blocks.push({ type: t, props: {} }); render(); }
+  else if (act === 'ui-move') { const B = S.ui.pages[uiPage].blocks, i = Number(b.dataset.idx), j = i + Number(b.dataset.key); [B[i], B[j]] = [B[j], B[i]]; render(); }
 });
 document.getElementById('load').addEventListener('change', async ev => {
   const file = ev.target.files[0]; if (!file) return;
   try {
     const v = JSON.parse(await file.text());
     const base = blank();
-    S = { ...base, ...v, constraints: { ...defaults(), ...(v.constraints || {}) }, design: { ...newDesign('teal'), ...(v.design || {}), assets: v.design?.assets || [] },
+    S = { ...base, ...v, constraints: { ...defaults(), ...(v.constraints || {}) }, design: { ...newDesign('teal'), ...(v.design || {}), assets: v.design?.assets || [] }, ui: v.ui?.pages ? v.ui : MocoBlocks.defaultUi(v.name),
       steps: (v.steps || []).map(st => ({ fields: [], actions: [], guide: '', ...st })),
       templates: (v.templates || []).map(t => ({ rules: [], inputs: [], examples: [], style: 'ham', ...t, output: { fields: [], ...(t.output || {}) } })),
       sources: v.sources || [], exports: (v.exports || []).map(x => ({ sheets: [{ name: '', from: '', columns: [] }], ...x })) };

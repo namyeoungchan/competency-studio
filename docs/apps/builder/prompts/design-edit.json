@@ -1,16 +1,41 @@
 {
   "id": "design-edit",
-  "version": "1",
-  "title": "디자인 요청을 디자인 값 변경으로 바꾸기",
+  "version": "2",
+  "title": "디자인·화면 구성 요청을 허용된 변경으로 바꾸기",
   "vars": {
-    "request": { "type": "string", "maxLength": 500 },
-    "current": { "type": "string", "maxLength": 1500 }
+    "request": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "current": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "screens": {
+      "type": "string",
+      "maxLength": 8000
+    },
+    "catalog": {
+      "type": "string",
+      "maxLength": 3000
+    },
+    "page": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "assets": {
+      "type": "string",
+      "maxLength": 1000
+    }
   },
   "output": {
     "format": "json",
     "schema": {
       "type": "object",
-      "required": ["changes", "summary"],
+      "required": [
+        "changes",
+        "summary"
+      ],
       "additionalProperties": false,
       "properties": {
         "changes": {
@@ -21,24 +46,130 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "primary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-                "accent": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-                "background": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-                "surface": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-                "text": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+                "primary": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "accent": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "background": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "surface": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                }
               }
             },
-            "font": { "enum": ["Noto Sans KR", "IBM Plex Sans KR"] },
-            "radius": { "type": "integer", "minimum": 0, "maximum": 24 },
-            "density": { "enum": ["compact", "cozy", "comfortable"] },
-            "layout": { "enum": ["top", "side", "cards"] },
-            "header": { "enum": ["plain", "hero"] }
+            "font": {
+              "enum": [
+                "Noto Sans KR",
+                "IBM Plex Sans KR"
+              ]
+            },
+            "radius": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "density": {
+              "enum": [
+                "compact",
+                "cozy",
+                "comfortable"
+              ]
+            }
           }
         },
-        "summary": { "type": "string", "maxLength": 120 },
-        "unsupported": { "type": "string", "maxLength": 200 }
+        "summary": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "unsupported": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "css": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "text"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "append",
+                "replace"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 8000
+            }
+          }
+        },
+        "ops": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "enum": [
+                  "add",
+                  "remove",
+                  "move",
+                  "update",
+                  "addPage"
+                ]
+              },
+              "page": {
+                "type": "string"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "to": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "block": {
+                "type": "object"
+              },
+              "set": {
+                "type": "object"
+              },
+              "newPage": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 30
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
-  "maxTokens": 600
+  "maxTokens": 2500
 }
