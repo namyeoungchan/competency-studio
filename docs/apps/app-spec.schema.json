@@ -2,49 +2,152 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "moco 워크숍 앱 명세 (spec-builder.html 출력, build-workshop-app 스킬 입력)",
   "type": "object",
-  "required": ["id", "name", "version", "purpose", "steps", "templates"],
+  "required": [
+    "id",
+    "name",
+    "version",
+    "purpose",
+    "steps",
+    "templates"
+  ],
   "additionalProperties": false,
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
-    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
-    "version": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+){0,2}$" },
-    "purpose": { "type": "string", "description": "누가 무엇을 하려고 쓰는 앱인지 2~3문장" },
-    "users": { "type": "string", "description": "참가자 특징, 예: 현업 팀장 20명, 2일차 실습" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,39}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+){0,2}$"
+    },
+    "purpose": {
+      "type": "string",
+      "description": "누가 무엇을 하려고 쓰는 앱인지 2~3문장"
+    },
+    "users": {
+      "type": "string",
+      "description": "참가자 특징, 예: 현업 팀장 20명, 2일차 실습"
+    },
     "steps": {
-      "type": "array", "minItems": 1,
+      "type": "array",
+      "minItems": 1,
       "items": {
-        "type": "object", "required": ["id", "title"], "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
-          "title": { "type": "string" },
-          "guide": { "type": "string", "description": "단계 위에 보여 줄 안내 문장" },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "guide": {
+            "type": "string",
+            "description": "단계 위에 보여 줄 안내 문장"
+          },
           "fields": {
             "type": "array",
             "items": {
-              "type": "object", "required": ["id", "label", "type"], "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "label",
+                "type"
+              ],
+              "additionalProperties": false,
               "properties": {
-                "id": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]{0,39}$" },
-                "label": { "type": "string" },
-                "type": { "enum": ["text", "textarea", "number", "select", "multiselect", "list", "file"] },
-                "required": { "type": "boolean" },
-                "maxLength": { "type": "integer", "minimum": 1, "maximum": 20000 },
-                "maxItems": { "type": "integer", "minimum": 1, "maximum": 200 },
-                "options": { "type": "array", "items": { "type": "string" } }
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-zA-Z0-9]{0,39}$"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "text",
+                    "textarea",
+                    "number",
+                    "select",
+                    "multiselect",
+                    "list",
+                    "file"
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "maxLength": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20000
+                },
+                "maxItems": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
           "actions": {
             "type": "array",
             "items": {
-              "type": "object", "required": ["id", "label", "template"], "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "label",
+                "template"
+              ],
+              "additionalProperties": false,
               "properties": {
-                "id": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]{0,39}$" },
-                "label": { "type": "string", "description": "버튼 문구, 예: 역량 추천받기" },
-                "busy": { "type": "string", "description": "진행 중 문구" },
-                "template": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
-                "result": { "enum": ["list", "cards", "table", "text"] },
-                "editable": { "type": "boolean" },
-                "addMore": { "type": "boolean", "description": "'더 추천받기'로 기존 결과에 덧붙이기" }
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-zA-Z0-9]{0,39}$"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "버튼 문구, 예: 역량 추천받기"
+                },
+                "busy": {
+                  "type": "string",
+                  "description": "진행 중 문구"
+                },
+                "template": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{1,39}$"
+                },
+                "result": {
+                  "enum": [
+                    "list",
+                    "cards",
+                    "table",
+                    "text"
+                  ]
+                },
+                "editable": {
+                  "type": "boolean"
+                },
+                "addMore": {
+                  "type": "boolean",
+                  "description": "'더 추천받기'로 기존 결과에 덧붙이기"
+                }
               }
             }
           }
@@ -52,70 +155,295 @@
       }
     },
     "templates": {
-      "type": "array", "minItems": 1,
+      "type": "array",
+      "minItems": 1,
       "items": {
-        "type": "object", "required": ["id", "title", "task", "inputs", "output"], "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "task",
+          "inputs",
+          "output"
+        ],
+        "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
-          "title": { "type": "string" },
-          "task": { "type": "string", "description": "<과제> 첫 줄과 판단 순서. 무엇을 몇 개 만드는지" },
-          "rules": { "type": "array", "items": { "type": "string" }, "description": "한 줄에 규칙 하나" },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,39}$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string",
+            "description": "<과제> 첫 줄과 판단 순서. 무엇을 몇 개 만드는지"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "한 줄에 규칙 하나"
+          },
           "inputs": {
             "type": "array",
             "items": {
-              "type": "object", "required": ["name", "label", "type"], "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "name",
+                "label",
+                "type"
+              ],
+              "additionalProperties": false,
               "properties": {
-                "name": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]{0,39}$" },
-                "label": { "type": "string", "description": "본문의 <태그> 이름으로 쓰임" },
-                "type": { "enum": ["string", "number", "boolean", "enum", "list"] },
-                "from": { "type": "string", "description": "값을 가져올 단계.필드 또는 이전 결과, 예: job.perfs" },
-                "maxLength": { "type": "integer", "minimum": 1, "maximum": 20000 },
-                "maxItems": { "type": "integer", "minimum": 1, "maximum": 200 },
-                "values": { "type": "array", "items": { "type": "string" } }
-              }
-            }
-          },
-          "useSources": { "type": "boolean" },
-          "sourcesMaxChars": { "type": "integer", "minimum": 1, "maximum": 50000 },
-          "style": { "enum": ["ham", "none"], "description": "ham: '~함' 개조식 공통 규칙" },
-          "output": {
-            "type": "object", "required": ["format"], "additionalProperties": false,
-            "properties": {
-              "format": { "enum": ["json", "text"] },
-              "listName": { "type": "string", "description": "결과 목록 필드 이름, 예: items" },
-              "min": { "type": "integer", "minimum": 0 },
-              "max": { "type": "integer", "minimum": 1 },
-              "fields": {
-                "type": "array",
-                "items": {
-                  "type": "object", "required": ["name", "type"], "additionalProperties": false,
-                  "properties": {
-                    "name": { "type": "string" },
-                    "type": { "enum": ["string", "number", "boolean", "enum", "list"] },
-                    "desc": { "type": "string" },
-                    "values": { "type": "array", "items": { "type": "string" } },
-                    "maxLength": { "type": "integer" }
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-zA-Z0-9]{0,39}$"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "본문의 <태그> 이름으로 쓰임"
+                },
+                "type": {
+                  "enum": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "enum",
+                    "list"
+                  ]
+                },
+                "from": {
+                  "type": "string",
+                  "description": "값을 가져올 단계.필드 또는 이전 결과, 예: job.perfs"
+                },
+                "maxLength": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20000
+                },
+                "maxItems": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
                   }
                 }
               }
             }
           },
-          "examples": { "type": "array", "items": { "type": "string" }, "description": "좋은 결과 예시 문장" }
+          "useSources": {
+            "type": "boolean"
+          },
+          "sourcesMaxChars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50000
+          },
+          "style": {
+            "enum": [
+              "ham",
+              "none"
+            ],
+            "description": "ham: '~함' 개조식 공통 규칙"
+          },
+          "output": {
+            "type": "object",
+            "required": [
+              "format"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "enum": [
+                  "json",
+                  "text"
+                ]
+              },
+              "listName": {
+                "type": "string",
+                "description": "결과 목록 필드 이름, 예: items"
+              },
+              "min": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "enum": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "enum",
+                        "list"
+                      ]
+                    },
+                    "desc": {
+                      "type": "string"
+                    },
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maxLength": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "좋은 결과 예시 문장"
+          }
         }
       }
     },
-    "sources": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$" } },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{1,63}$"
+      }
+    },
     "exports": {
       "type": "array",
       "items": {
-        "type": "object", "required": ["type", "filename"], "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "filename"
+        ],
+        "additionalProperties": false,
         "properties": {
-          "type": { "enum": ["xlsx", "csv"] },
-          "filename": { "type": "string" },
-          "sheets": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "from": { "type": "string" }, "columns": { "type": "array", "items": { "type": "string" } } } } }
+          "type": {
+            "enum": [
+              "xlsx",
+              "csv"
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "sheets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
-    "notes": { "type": "string", "description": "화면·문구·디자인 등 그 밖의 요청" }
+    "notes": {
+      "type": "string",
+      "description": "화면·문구·디자인 등 그 밖의 요청"
+    },
+    "constraints": {
+      "type": "object",
+      "description": "조정 제약 값 (docs/apps/constraints.json의 adjustable). 비우면 기본값",
+      "additionalProperties": false,
+      "properties": {
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "ai",
+              "sources",
+              "db",
+              "forms",
+              "downloads"
+            ]
+          }
+        },
+        "maxSteps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "maxTemplates": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 256,
+          "maximum": 8192
+        },
+        "maxInputLength": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 20000
+        },
+        "aiCallsPerParticipant": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "freeform": {
+          "type": "boolean"
+        },
+        "fileUpload": {
+          "type": "boolean"
+        },
+        "exports": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "xlsx",
+              "csv"
+            ]
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          }
+        }
+      }
+    }
   }
 }

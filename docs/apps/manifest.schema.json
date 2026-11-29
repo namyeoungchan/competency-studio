@@ -82,6 +82,18 @@
           "description": "moco.ai.ask({ prompt }) 자유 프롬프트 허용. AI 실습 앱만, 관리자 승인 필요"
         }
       }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "aiCallsPerParticipant": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "참가자 1명당 이 앱의 AI 호출 한도. 0 또는 생략은 한도 없음(워크숍 예산 한도는 별도). 서버가 적용"
+        }
+      }
     }
   }
 }

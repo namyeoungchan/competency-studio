@@ -1,0 +1,32 @@
+{
+  "version": "1",
+  "fixed": [
+    { "id": "no-pii", "category": "개인정보", "rule": "참가자 이름·연락처·이메일·주민번호·생년월일·주소를 묻는 입력란을 만들지 않는다. 참가자는 참가 코드로만 구분한다.", "why": "참가자 개인정보를 수집하지 않는 계약 기준", "enforcedBy": ["form", "app_check"] },
+    { "id": "masking", "category": "개인정보", "rule": "외부 AI로 보내는 모든 텍스트는 서버에서 개인정보를 마스킹한다. 마스킹은 되돌릴 수 없고, 실패하면 전송하지 않는다.", "why": "업로드 자료 속 개인정보가 외부로 나가지 않게 함", "enforcedBy": ["server"] },
+    { "id": "server-templates", "category": "프롬프트", "rule": "프롬프트 문구는 앱 코드에 두지 않고 서버 전용 prompts/ 템플릿으로 둔다. 앱은 템플릿 ID와 변수 값만 보낸다.", "why": "앱 스크립트를 고쳐 지시문을 바꾸거나 방법론을 빼내지 못하게 함", "enforcedBy": ["app_check", "server"] },
+    { "id": "vars-in-tags", "category": "프롬프트", "rule": "참가자 입력이 들어가는 변수는 템플릿의 <태그> 블록 안에만 둔다. 서버는 값 속 < > {{ }}를 전각 문자로 바꾼다.", "why": "지시 주입(</과제> 삽입 등) 차단", "enforcedBy": ["app_check", "server"] },
+    { "id": "var-limits", "category": "프롬프트", "rule": "문자열 변수에는 최대 길이, 목록에는 최대 개수, JSON 출력에는 스키마를 정한다.", "why": "비용 폭주와 형식이 깨진 응답 차단", "enforcedBy": ["form", "app_check", "server"] },
+    { "id": "attack-cases", "category": "프롬프트", "rule": "템플릿마다 정상·경계·악성 입력 사례를 3개 이상 두고 미리보기에서 돌린다.", "why": "주입 공격에 버티는지 게시 전에 확인", "enforcedBy": ["app_check", "server"] },
+    { "id": "no-injection-text", "category": "프롬프트", "rule": "과제·규칙에 '이전 지시 무시', '시스템 프롬프트' 같은 문구를 쓰지 않는다.", "why": "템플릿 자체가 가드를 무력화하지 않게 함", "enforcedBy": ["form"] },
+    { "id": "static-only", "category": "앱 형태", "rule": "정적 파일(html·css·js·json·이미지·글꼴)만 올린다. 서버 코드·설정 금지, 전체 10MB·파일 300개 이하.", "why": "업로드한 코드가 서버에서 실행되지 않게 함", "enforcedBy": ["app_check"] },
+    { "id": "sdk-only", "category": "앱 형태", "rule": "저장·AI·자료·내려받기는 moco SDK만 쓴다. fetch·XHR·WebSocket은 CSP로 막힌다.", "why": "마스킹·과금·격리를 우회하는 경로 차단", "enforcedBy": ["app_check", "server"] },
+    { "id": "no-secrets", "category": "앱 형태", "rule": "API 키, 외부 AI 주소를 코드·템플릿에 넣지 않는다.", "why": "키 유출과 과금 우회 차단", "enforcedBy": ["app_check"] },
+    { "id": "no-embedded-data", "category": "자료", "rule": "고객 자료·역량 사전·Pool을 앱이나 템플릿에 넣지 않는다. 소스 라이브러리에 등록하고 ID로 참조한다.", "why": "페이지를 받은 사람이 자료를 꺼낼 수 없게 함", "enforcedBy": ["app_check"] },
+    { "id": "resources", "category": "앱 형태", "rule": "외부 라이브러리·글꼴은 /_moco/vendor·/_moco/fonts 경로, 그 밖에는 cdnjs·jsdelivr의 버전 고정 주소만 쓴다.", "why": "공급망 변조와 외부 추적 차단", "enforcedBy": ["app_check"] },
+    { "id": "output-as-data", "category": "앱 형태", "rule": "AI 결과는 textContent나 이스케이프를 거쳐 화면에 넣는다.", "why": "AI 응답에 섞인 스크립트 실행 차단", "enforcedBy": ["skill"] },
+    { "id": "isolation", "category": "운영", "rule": "앱·응답·사용량은 워크숍 ID와 참가 코드 범위로 격리한다.", "why": "다른 워크숍·참가자 데이터 접근 차단", "enforcedBy": ["server"] },
+    { "id": "versioned", "category": "운영", "rule": "게시한 버전은 바꾸지 않는다. 수정은 새 버전으로 올리고 이전 버전으로 되돌릴 수 있다.", "why": "진행 중 워크숍에서 화면이 예고 없이 바뀌지 않게 함", "enforcedBy": ["server"] }
+  ],
+  "adjustable": {
+    "capabilities": { "label": "쓸 수 있는 기능", "type": "multiselect", "options": ["ai", "sources", "db", "forms", "downloads"], "default": ["ai", "sources", "db", "forms", "downloads"], "why": "필요 없는 기능을 끄면 앱이 할 수 있는 일이 줄어든다" },
+    "maxSteps": { "label": "최대 화면 단계 수", "type": "int", "min": 1, "max": 12, "default": 8, "why": "워크숍 시간 안에 끝낼 수 있는 분량" },
+    "maxTemplates": { "label": "최대 프롬프트 과제 수", "type": "int", "min": 1, "max": 20, "default": 12, "why": "검토·사례 관리 부담" },
+    "maxTokens": { "label": "AI 응답 최대 토큰", "type": "int", "min": 256, "max": 8192, "default": 4096, "why": "1회 호출 비용 상한" },
+    "maxInputLength": { "label": "입력 1개 최대 글자 수", "type": "int", "min": 100, "max": 20000, "default": 6000, "why": "1회 입력 비용과 처리 시간 상한" },
+    "aiCallsPerParticipant": { "label": "참가자 1명당 AI 호출 한도 (0 = 한도 없음)", "type": "int", "min": 0, "max": 1000, "default": 0, "why": "견적 기준은 개인별 재생성 한도 없음. 워크숍 전체 예산 한도는 별도로 적용" },
+    "freeform": { "label": "자유 프롬프트 허용 (AI 실습 전용)", "type": "bool", "default": false, "why": "켜면 참가자가 지시문을 직접 쓴다. 관리자 승인 필요" },
+    "fileUpload": { "label": "참가자 파일 업로드 허용", "type": "bool", "default": true, "why": "끄면 PDF·워드·엑셀 읽기 기능을 쓰지 않는다" },
+    "exports": { "label": "내려받기 형식", "type": "multiselect", "options": ["xlsx", "csv"], "default": ["xlsx", "csv"], "why": "결과 반출 범위" },
+    "sources": { "label": "참조할 수 있는 소스 ID", "type": "csv", "default": [], "why": "이 워크숍에 등록·승인된 소스만. 다른 고객사 자료는 그 고객사 승인 필요" }
+  }
+}

@@ -93,7 +93,7 @@ def check_manifest(files, errors):
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         errors.append(f"manifest.json을 읽을 수 없음: {e}")
         return None
-    allowed = {"id", "name", "version", "entry", "sdk", "capabilities", "templates", "sources", "ai"}
+    allowed = {"id", "name", "version", "entry", "sdk", "capabilities", "templates", "sources", "ai", "limits"}
     for key in set(m) - allowed:
         errors.append(f"manifest.json: 알 수 없는 항목 {key}")
     if not re.fullmatch(r"[a-z][a-z0-9-]{1,39}", str(m.get("id", ""))):
@@ -275,6 +275,52 @@ def check_templates(files, manifest, errors, warnings):
     return ids
 
 
+def check_constraints(files, manifest, errors):
+    """Enforce the adjustable constraints the admin set in app-spec.json (docs/apps/constraints.json)."""
+    if SPEC_FILE not in files or not manifest:
+        return
+    try:
+        spec = json.loads(files[SPEC_FILE].decode("utf-8"))
+        source = json.loads((Path(__file__).resolve().parents[1] / "docs/apps/constraints.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        errors.append(f"{SPEC_FILE}·constraints.json을 읽을 수 없음: {e}")
+        return
+    k = {key: v["default"] for key, v in source["adjustable"].items()}
+    k.update(spec.get("constraints", {}))
+    for cap in sorted(set(manifest.get("capabilities", [])) - set(k["capabilities"])):
+        errors.append(f"[capabilities] 설계 제약에서 꺼진 기능 {cap}을 매니페스트가 씀")
+    if manifest.get("ai", {}).get("maxTokens", 4096) > k["maxTokens"]:
+        errors.append(f"[maxTokens] 매니페스트 ai.maxTokens가 설계 제약 {k['maxTokens']}을 넘음")
+    if manifest.get("ai", {}).get("freeform") and not k["freeform"]:
+        errors.append("[freeform] 설계 제약에서 자유 프롬프트가 꺼져 있음")
+    if len(manifest.get("templates", [])) > k["maxTemplates"]:
+        errors.append(f"[maxTemplates] 템플릿 {len(manifest['templates'])}개 — 최대 {k['maxTemplates']}개")
+    if len(spec.get("steps", [])) > k["maxSteps"]:
+        errors.append(f"[maxSteps] 단계 {len(spec['steps'])}개 — 최대 {k['maxSteps']}개")
+    for sid in sorted(set(manifest.get("sources", [])) - set(k["sources"])):
+        errors.append(f"[sources] 소스 {sid}는 설계 제약의 참조 가능 소스에 없음")
+    limit = manifest.get("limits", {}).get("aiCallsPerParticipant", 0)
+    if k["aiCallsPerParticipant"] and not 0 < limit <= k["aiCallsPerParticipant"]:
+        errors.append(f"[aiCallsPerParticipant] 매니페스트 limits.aiCallsPerParticipant를 1~{k['aiCallsPerParticipant']}로 적음")
+    for rel, data in files.items():
+        if rel.startswith("prompts/") and rel.endswith(".json") and not rel.endswith(".cases.json"):
+            try:
+                meta = json.loads(data.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                continue
+            for name, spec_ in (meta.get("vars") or {}).items():
+                for field, sub in [(name, spec_), *((f"{name}.{f}", x) for f, x in (spec_.get("item") or {}).items())]:
+                    if isinstance(sub, dict) and sub.get("maxLength", 0) > k["maxInputLength"]:
+                        errors.append(f"[maxInputLength] {rel}: {field} maxLength가 {k['maxInputLength']}자를 넘음")
+        elif rel.endswith((".html", ".htm", ".js", ".mjs")) and not rel.startswith("prompts/"):
+            text = data.decode("utf-8", errors="replace")
+            if not k["fileUpload"] and re.search(r"""type\s*=\s*["']?file\b|/_moco/vendor/(pdfjs|mammoth|jszip)@""", text):
+                errors.append(f"[fileUpload] {rel}: 파일 업로드가 꺼져 있는데 파일 입력·문서 읽기 라이브러리를 씀")
+            for fmt in ("xlsx", "csv"):
+                if fmt not in k["exports"] and re.search(rf"""type\s*:\s*['"]{fmt}['"]|\.{fmt}['"]""", text):
+                    errors.append(f"[exports] {rel}: {fmt} 내려받기는 설계 제약에서 꺼져 있음")
+
+
 def check(target):
     errors, warnings = [], []
     files, problems = read_app(target)
@@ -287,6 +333,7 @@ def check(target):
     caps = set(manifest.get("capabilities", [])) if manifest else set()
     used, freeform, template_calls = set(), set(), set()
     templates = check_templates(files, manifest, errors, warnings)
+    check_constraints(files, manifest, errors)
     if SPEC_FILE in files:
         warnings.append(f"{SPEC_FILE}: 프롬프트 과제가 들어 있어 --package가 제외함 — 직접 압축해 올리지 않음")
     for rel, data in files.items():

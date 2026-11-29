@@ -16,6 +16,12 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/pm.py check
+      - name: Check workshop app constraints and reference apps
+        run: |
+          python3 scripts/app_constraints.py --check
+          for app in examples/apps/*/ .agents/skills/build-workshop-app/assets/app-skeleton/; do
+            python3 scripts/app_check.py "$app"
+          done
       - name: Verify generated WBS and deliverable files
         run: |
           python3 scripts/pm.py render
