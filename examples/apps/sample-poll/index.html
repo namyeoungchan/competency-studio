@@ -43,8 +43,8 @@
     await moco.forms.submit('priority', { choice, reason });
     await showResults();
     if (reason) {
-      const { text } = await moco.ai.ask({ prompt: `다음 이유를 한 문장으로 정리해 주세요: ${reason}` });
-      document.getElementById('summary').textContent = text;
+      const { json } = await moco.ai.ask({ template: 'poll-summary', vars: { choice, reason } });
+      document.getElementById('summary').textContent = json.summary;
     }
   });
   moco.on('closed', () => poll.querySelector('button').disabled = true);

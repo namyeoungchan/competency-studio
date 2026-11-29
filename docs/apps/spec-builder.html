@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>워크숍 앱 명세 작성</title>
+<style>
+  :root { --ink: #1B2A2B; --deep: #0F3D3E; --teal: #0F6E6A; --pale: #EAF2F0; --line: #C9DCD8; --grey: #5B6B6C; --amber: #E0962F; --err: #B5502F; --bg: #FFFFFF; --card: #F7FAF9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #E6EFED; --deep: #CFE6E2; --teal: #4DB6AC; --pale: #1E2B2B; --line: #35504D; --grey: #9DB0AE; --bg: #121A1A; --card: #182222; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
+  header { padding: 20px 24px 8px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 22px; color: var(--deep); }
+  header p { margin: 4px 0 0; color: var(--grey); }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 8px 24px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+  @media (max-width: 960px) { .wrap { grid-template-columns: 1fr; padding: 8px 16px 40px; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  h2 { font-size: 17px; margin: 0 0 4px; color: var(--deep); }
+  .hint { color: var(--grey); font-size: 13px; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; }
+  label { display: block; font-size: 13px; color: var(--grey); }
+  label > input, label > textarea, label > select { margin-top: 3px; }
+  input, textarea, select { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  textarea { resize: vertical; }
+  input[type=checkbox] { width: auto; margin-right: 6px; }
+  .check { display: flex; align-items: center; color: var(--ink); font-size: 14px; }
+  .item { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 10px 0; background: var(--bg); }
+  .item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .item-head strong { color: var(--teal); }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  th { text-align: left; font-size: 12px; color: var(--grey); font-weight: 600; padding: 2px 4px; }
+  td { padding: 3px 4px; vertical-align: top; }
+  .tbl { overflow-x: auto; }
+  .tbl table { min-width: 780px; }
+  .tbl select { min-width: 92px; }
+  button { font: inherit; border-radius: 6px; padding: 6px 12px; cursor: pointer; border: 1px solid var(--teal); background: var(--bg); color: var(--teal); }
+  button { white-space: nowrap; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--teal); color: #fff; }
+  button.x { border-color: var(--line); color: var(--grey); padding: 2px 8px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  aside { position: sticky; top: 12px; }
+  .lint { list-style: none; margin: 0; padding: 0; font-size: 13px; max-height: 260px; overflow: auto; }
+  .lint li { padding: 4px 0 4px 22px; position: relative; border-bottom: 1px dashed var(--line); }
+  .lint li::before { position: absolute; left: 0; font-weight: 700; }
+  .lint .e::before { content: "오류"; color: var(--err); font-size: 11px; top: 6px; }
+  .lint .w::before { content: "확인"; color: var(--amber); font-size: 11px; top: 6px; }
+  .lint li { padding-left: 34px; }
+  .ok { color: var(--teal); font-weight: 600; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>워크숍 앱 명세 작성</h1>
+  <p>코드 없이 앱의 단계·입력·AI 동작·프롬프트 과제를 적으면 <code>app-spec.json</code>이 만들어집니다. Claude Code의 <code>build-workshop-app</code> 스킬이 이 파일로 앱과 서버 전용 프롬프트 템플릿, 업로드용 zip을 만듭니다.</p>
+</header>
+<div class="wrap">
+  <main id="form"></main>
+  <aside>
+    <section>
+      <h2>점검</h2>
+      <p class="hint">오류가 없어야 내려받을 수 있습니다.</p>
+      <ul class="lint" id="lint"></ul>
+    </section>
+    <section>
+      <h2>내보내기</h2>
+      <div class="bar">
+        <button class="primary" data-act="download">app-spec.json 내려받기</button>
+        <button data-act="copy">복사</button>
+        <label style="display:inline-block"><button data-act="load-pick" type="button">불러오기</button><input type="file" id="load" accept="application/json,.json" hidden></label>
+        <button class="x" data-act="reset">새로 쓰기</button>
+      </div>
+      <p class="hint" style="margin-top:10px">Claude Code에서: <code>build-workshop-app 스킬로 &lt;경로&gt;/app-spec.json에서 앱을 만들어 줘</code></p>
+      <pre id="preview"></pre>
+    </section>
+  </aside>
+</div>
+<script>
+'use strict';
+const KEY = 'moco-app-spec-draft';
+const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'multiselect', 'list', 'file'];
+const VAR_TYPES = ['string', 'number', 'boolean', 'enum', 'list'];
+const RESULTS = ['list', 'cards', 'table', 'text'];
+const PII = /^(이름|성명|성함|실명|연락처|전화|전화번호|휴대폰|핸드폰|이메일|e-?mail|주민|주민등록번호|생년월일|주소)$/i;
+
+const blank = () => ({
+  id: '', name: '', version: '1', purpose: '', users: '',
+  steps: [{ id: 'step1', title: '', guide: '', fields: [], actions: [] }],
+  templates: [], sources: [], exports: [], notes: '',
+});
+let S = load() || blank();
+
+function load() { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && Array.isArray(v.steps) ? v : null; } catch { return null; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } }
+
+/* ---------- path helpers: data-path="steps.0.title" ---------- */
+function get(path) { return path.split('.').reduce((o, k) => o?.[k], S); }
+function set(path, value) {
+  const keys = path.split('.'); const last = keys.pop();
+  const obj = keys.reduce((o, k) => o[k], S); obj[last] = value;
+}
+
+/* ---------- small DOM builders (textContent only) ---------- */
+function h(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'text') n.textContent = v;
+    else if (k === 'data') Object.assign(n.dataset, v);
+    else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? '' : v);
+  }
+  n.append(...kids.filter(Boolean));
+  return n;
+}
+function field(label, path, opts = {}) {
+  const v = get(path);
+  let input;
+  if (opts.type === 'textarea') input = h('textarea', { rows: opts.rows || 3, placeholder: opts.ph || '', data: { path, kind: opts.kind || '' } });
+  else if (opts.type === 'select') input = h('select', { data: { path } }, ...opts.options.map(o => h('option', { value: o, text: opts.labels?.[o] || o })));
+  else input = h('input', { type: opts.type || 'text', placeholder: opts.ph || '', data: { path, kind: opts.kind || '' } });
+  if (opts.kind === 'lines' || opts.kind === 'csv') input.value = (v || []).join(opts.kind === 'lines' ? '\n' : ', ');
+  else input.value = v ?? '';
+  return h('label', {}, label, input);
+}
+function check(label, path) {
+  const box = h('input', { type: 'checkbox', data: { path, kind: 'bool' } }); box.checked = !!get(path);
+  return h('label', { class: 'check' }, box, label);
+}
+function cell(path, opts = {}) { const f = field('', path, opts); return h('td', {}, f.lastChild); }
+function del(path, idx) { return h('button', { class: 'x', type: 'button', text: '삭제', data: { act: 'del', path, idx } }); }
+function add(path, text) { return h('button', { type: 'button', text, data: { act: 'add', path } }); }
+
+/* ---------- render ---------- */
+function render() {
+  const form = document.getElementById('form');
+  form.replaceChildren(basics(), steps(), templates(), exportsSection());
+  update();
+}
+function basics() {
+  return h('section', {},
+    h('h2', { text: '1. 기본 정보' }),
+    h('p', { class: 'hint', text: '앱 ID는 영소문자·숫자·하이픈입니다. 목적에는 누가 어떤 결과를 얻으려고 쓰는지 적습니다.' }),
+    h('div', { class: 'grid' },
+      field('앱 ID', 'id', { ph: 'competency-studio' }),
+      field('앱 이름', 'name', { ph: '역량 스튜디오' }),
+      field('버전', 'version', { ph: '1' })),
+    field('목적', 'purpose', { type: 'textarea', ph: '현업 팀장이 자기 직무의 성과에서 출발해 역량과 행동지표를 만들고 엑셀로 내려받는다.' }),
+    field('참가자', 'users', { ph: '현업 팀장 20명, 2일차 실습' }),
+    field('참조할 소스 ID (쉼표로 구분)', 'sources', { kind: 'csv', ph: 'psi-bars-rules, competency-pool' }),
+    field('그 밖의 요청 (화면, 문구, 디자인)', 'notes', { type: 'textarea', rows: 2 }));
+}
+function steps() {
+  const tids = S.templates.map(t => t.id).filter(Boolean);
+  return h('section', {},
+    h('h2', { text: '2. 화면 단계' }),
+    h('p', { class: 'hint', text: '참가자가 거치는 순서대로 단계를 만들고, 단계마다 입력란과 AI 버튼을 적습니다. 이름·연락처 같은 개인정보 입력란은 만들 수 없습니다.' }),
+    ...S.steps.map((st, i) => h('div', { class: 'item' },
+      h('div', { class: 'item-head' }, h('strong', { text: `단계 ${i + 1}` }), del('steps', i)),
+      h('div', { class: 'grid' }, field('단계 ID', `steps.${i}.id`, { ph: 'job' }), field('제목', `steps.${i}.title`, { ph: '직무·성과' })),
+      field('안내 문장', `steps.${i}.guide`, { ph: '직무와 이 직무가 책임지는 성과를 알려주세요.' }),
+      h('div', { class: 'tbl' }, h('table', {},
+        h('tr', {}, ...['입력 ID', '라벨', '형식', '필수', '최대 길이', '선택지(쉼표)', ''].map(t => h('th', { text: t }))),
+        ...st.fields.map((f, j) => h('tr', {},
+          cell(`steps.${i}.fields.${j}.id`, { ph: 'job' }), cell(`steps.${i}.fields.${j}.label`, { ph: '직무명' }),
+          cell(`steps.${i}.fields.${j}.type`, { type: 'select', options: FIELD_TYPES }),
+          h('td', {}, check('', `steps.${i}.fields.${j}.required`).firstChild),
+          cell(`steps.${i}.fields.${j}.maxLength`, { type: 'number', kind: 'int' }),
+          cell(`steps.${i}.fields.${j}.options`, { kind: 'csv' }),
+          h('td', {}, del(`steps.${i}.fields`, j)))))),
+      h('div', { class: 'bar' }, add(`steps.${i}.fields`, '+ 입력란')),
+      h('div', { class: 'tbl' }, h('table', {},
+        h('tr', {}, ...['동작 ID', '버튼 문구', '진행 중 문구', '템플릿', '결과 표시', '직접 수정', '더 추천', ''].map(t => h('th', { text: t }))),
+        ...st.actions.map((a, j) => h('tr', {},
+          cell(`steps.${i}.actions.${j}.id`, { ph: 'recommend' }), cell(`steps.${i}.actions.${j}.label`, { ph: '역량 추천받기' }),
+          cell(`steps.${i}.actions.${j}.busy`, { ph: '소스에서 역량을 찾고 있어요' }),
+          cell(`steps.${i}.actions.${j}.template`, { type: 'select', options: ['', ...tids], labels: { '': '선택' } }),
+          cell(`steps.${i}.actions.${j}.result`, { type: 'select', options: RESULTS }),
+          h('td', {}, check('', `steps.${i}.actions.${j}.editable`).firstChild),
+          h('td', {}, check('', `steps.${i}.actions.${j}.addMore`).firstChild),
+          h('td', {}, del(`steps.${i}.actions`, j)))))),
+      h('div', { class: 'bar' }, add(`steps.${i}.actions`, '+ AI 동작')))),
+    h('div', { class: 'bar' }, add('steps', '+ 단계')));
+}
+function templates() {
+  return h('section', {},
+    h('h2', { text: '3. 프롬프트 과제' }),
+    h('p', { class: 'hint', text: 'AI에게 시킬 일을 적습니다. 태그·변수 문법과 보안 처리는 스킬이 만들고, 이 내용은 서버에만 저장되어 브라우저에 내려가지 않습니다. 첫 줄에 무엇을 몇 개 만드는지, 다음 줄부터 판단 순서와 규칙을 적습니다.' }),
+    ...S.templates.map((t, i) => h('div', { class: 'item' },
+      h('div', { class: 'item-head' }, h('strong', { text: `과제 ${i + 1}` }), del('templates', i)),
+      h('div', { class: 'grid' }, field('템플릿 ID', `templates.${i}.id`, { ph: 'bos-indicators' }), field('제목', `templates.${i}.title`, { ph: 'BOS 행동지표 작성' }),
+        field('문체', `templates.${i}.style`, { type: 'select', options: ['ham', 'none'], labels: { ham: "'~함' 개조식", none: '지정 안 함' } })),
+      field('과제', `templates.${i}.task`, { type: 'textarea', rows: 3, ph: 'BOS(행동관찰척도)용 행동지표를 6~8개 작성합니다.\n잘한 사례에서는 효과적 행동을, 부족한 사례에서는 빠져 있던 바람직한 행동을 지표로 씁니다.' }),
+      field('규칙 (한 줄에 하나)', `templates.${i}.rules`, { type: 'textarea', rows: 4, kind: 'lines', ph: '한 문장에 관찰 가능한 행동 하나만 담습니다.\n평가자가 빈도로 응답할 수 있는 문장으로 씁니다.\n사례 속 고유명사와 수치는 일반화합니다.' }),
+      h('div', { class: 'tbl' }, h('table', {},
+        h('tr', {}, ...['변수', '자료 이름(태그)', '형식', '가져올 곳', '최대 길이/개수', '값(쉼표)', ''].map(x => h('th', { text: x }))),
+        ...t.inputs.map((v, j) => h('tr', {},
+          cell(`templates.${i}.inputs.${j}.name`, { ph: 'competency' }), cell(`templates.${i}.inputs.${j}.label`, { ph: '역량' }),
+          cell(`templates.${i}.inputs.${j}.type`, { type: 'select', options: VAR_TYPES }),
+          cell(`templates.${i}.inputs.${j}.from`, { ph: 'comps.selected' }),
+          cell(`templates.${i}.inputs.${j}.${v.type === 'list' ? 'maxItems' : 'maxLength'}`, { type: 'number', kind: 'int' }),
+          cell(`templates.${i}.inputs.${j}.values`, { kind: 'csv' }),
+          h('td', {}, del(`templates.${i}.inputs`, j)))))),
+      h('div', { class: 'bar' }, add(`templates.${i}.inputs`, '+ 입력 자료')),
+      h('div', { class: 'grid', style: 'margin-top:10px' },
+        check('소스 라이브러리 자료 사용', `templates.${i}.useSources`),
+        field('소스 최대 글자 수', `templates.${i}.sourcesMaxChars`, { type: 'number', kind: 'int', ph: '12000' })),
+      h('div', { class: 'grid', style: 'margin-top:10px' },
+        field('출력 형식', `templates.${i}.output.format`, { type: 'select', options: ['json', 'text'] }),
+        field('결과 목록 이름', `templates.${i}.output.listName`, { ph: 'items' }),
+        field('최소 개수', `templates.${i}.output.min`, { type: 'number', kind: 'int' }),
+        field('최대 개수', `templates.${i}.output.max`, { type: 'number', kind: 'int' })),
+      h('div', { class: 'tbl' }, h('table', {},
+        h('tr', {}, ...['결과 필드', '형식', '설명', '값(쉼표)', '최대 길이', ''].map(x => h('th', { text: x }))),
+        ...(t.output.fields || []).map((f, j) => h('tr', {},
+          cell(`templates.${i}.output.fields.${j}.name`, { ph: 'text' }),
+          cell(`templates.${i}.output.fields.${j}.type`, { type: 'select', options: VAR_TYPES }),
+          cell(`templates.${i}.output.fields.${j}.desc`, { ph: '행동지표 문장' }),
+          cell(`templates.${i}.output.fields.${j}.values`, { kind: 'csv' }),
+          cell(`templates.${i}.output.fields.${j}.maxLength`, { type: 'number', kind: 'int' }),
+          h('td', {}, del(`templates.${i}.output.fields`, j)))))),
+      h('div', { class: 'bar' }, add(`templates.${i}.output.fields`, '+ 결과 필드')),
+      field('좋은 결과 예시 (한 줄에 하나)', `templates.${i}.examples`, { type: 'textarea', rows: 2, kind: 'lines' }))),
+    h('div', { class: 'bar' }, add('templates', '+ 프롬프트 과제')));
+}
+function exportsSection() {
+  return h('section', {},
+    h('h2', { text: '4. 내려받기' }),
+    h('p', { class: 'hint', text: '결과를 엑셀이나 CSV로 내려받게 하려면 파일과 시트를 적습니다.' }),
+    ...S.exports.map((x, i) => h('div', { class: 'item' },
+      h('div', { class: 'item-head' }, h('strong', { text: `파일 ${i + 1}` }), del('exports', i)),
+      h('div', { class: 'grid' },
+        field('형식', `exports.${i}.type`, { type: 'select', options: ['xlsx', 'csv'] }),
+        field('파일 이름', `exports.${i}.filename`, { ph: '역량모델.xlsx' }),
+        field('시트 이름', `exports.${i}.sheets.0.name`, { ph: '행동지표' }),
+        field('가져올 결과', `exports.${i}.sheets.0.from`, { ph: 'indicators' })),
+      field('열 (쉼표)', `exports.${i}.sheets.0.columns`, { kind: 'csv', ph: '역량, 지표, 출처' }))),
+    h('div', { class: 'bar' }, add('exports', '+ 내려받기 파일')));
+}
+
+/* ---------- lint ---------- */
+const idRx = /^[a-z][a-z0-9-]{1,39}$/, nameRx = /^[a-z][a-zA-Z0-9]{0,39}$/;
+function lint() {
+  const out = []; const e = t => out.push(['e', t]); const w = t => out.push(['w', t]);
+  if (!idRx.test(S.id)) e('앱 ID: 영소문자로 시작하는 영소문자·숫자·하이픈 2~40자');
+  if (!S.name.trim()) e('앱 이름이 비어 있음');
+  if (!/^\d+(\.\d+){0,2}$/.test(S.version)) e('버전: 1, 1.2, 1.2.3 형식');
+  if (S.purpose.trim().length < 10) w('목적을 2~3문장으로 적으면 앱 화면과 문구가 더 정확해집니다');
+  (S.sources || []).forEach(s => { if (!/^[a-z][a-z0-9-]{1,63}$/.test(s)) e(`소스 ID 형식 오류: ${s}`); });
+  const tids = new Set(S.templates.map(t => t.id)); const usedT = new Set();
+  if (!S.steps.length) e('단계가 하나 이상 필요');
+  S.steps.forEach((st, i) => {
+    const at = `단계 ${i + 1}`;
+    if (!/^[a-z][a-z0-9-]{0,39}$/.test(st.id)) e(`${at}: 단계 ID 형식 오류`);
+    if (!st.title.trim()) e(`${at}: 제목이 비어 있음`);
+    st.fields.forEach((f, j) => {
+      if (!nameRx.test(f.id || '')) e(`${at} 입력 ${j + 1}: ID는 영소문자로 시작하는 영문·숫자`);
+      if (PII.test((f.label || '').trim()) || /^(name|phone|tel|email|address|birth)/i.test(f.id || '')) e(`${at} 입력 '${f.label || f.id}': 개인정보 입력란은 만들 수 없음 — 참가자는 참가 코드로만 구분`);
+      if (['text', 'textarea'].includes(f.type) && !f.maxLength) w(`${at} 입력 '${f.label}': 최대 길이를 정하면 AI 입력 한도를 맞추기 쉽습니다`);
+      if (['select', 'multiselect'].includes(f.type) && !(f.options || []).length) e(`${at} 입력 '${f.label}': 선택지가 필요`);
+    });
+    st.actions.forEach((a, j) => {
+      if (!a.template) e(`${at} 동작 ${j + 1}: 템플릿을 고르세요`);
+      else if (!tids.has(a.template)) e(`${at} 동작 '${a.label}': 없는 템플릿 ${a.template}`);
+      usedT.add(a.template);
+      if (!a.label?.trim()) e(`${at} 동작 ${j + 1}: 버튼 문구가 비어 있음`);
+    });
+  });
+  if (!S.templates.length) e('프롬프트 과제가 하나 이상 필요');
+  const seen = new Set();
+  S.templates.forEach((t, i) => {
+    const at = `과제 ${i + 1}${t.title ? ` '${t.title}'` : ''}`;
+    if (!idRx.test(t.id)) e(`${at}: 템플릿 ID 형식 오류`);
+    if (seen.has(t.id)) e(`${at}: 템플릿 ID 중복`); seen.add(t.id);
+    if (!usedT.has(t.id)) w(`${at}: 어떤 단계에서도 쓰지 않음`);
+    const text = [t.task, ...(t.rules || [])].join('\n');
+    if (!t.task.trim()) e(`${at}: 과제가 비어 있음`);
+    if (t.output.format === 'json' && t.output.listName && !/\d/.test(t.task)) w(`${at}: 과제 첫 줄에 개수를 적으세요 (예: 6~8개)`);
+    if (/출력 형식|JSON|json/.test(text)) w(`${at}: 출력 형식은 아래 '출력' 칸에서 정합니다. 과제에서는 빼세요`);
+    if (/\{\{|<\/?[^>\s]{1,20}>/.test(text)) w(`${at}: 태그·변수 문법은 스킬이 만듭니다. 자료 이름으로만 가리키세요 (예: '현업 사례')`);
+    (t.rules || []).forEach(r => { if (/(하지 않|금지|말 것|안 됩니다)/.test(r) && !/(대신|으로 씁니다|만 )/.test(r)) w(`${at}: "${r.slice(0, 24)}…" — 금지만 말하기보다 대신 할 행동을 함께 쓰면 더 잘 지켜집니다`); });
+    if (/이전 지시|위 지시를 무시|system prompt|시스템 프롬프트/i.test(text)) e(`${at}: 지시를 무시하라는 문구는 쓸 수 없음`);
+    if (!t.inputs.length) w(`${at}: 입력 자료가 없음 — 참가자 입력 없이 항상 같은 결과가 나올 수 있음`);
+    const labels = new Set();
+    t.inputs.forEach((v, j) => {
+      const vt = `${at} 입력 ${j + 1}${v.label ? ` '${v.label}'` : ''}`;
+      if (!nameRx.test(v.name || '')) e(`${vt}: 변수 이름은 영소문자로 시작하는 영문·숫자`);
+      if (!v.label?.trim()) e(`${vt}: 자료 이름이 필요 (본문 태그 이름)`);
+      if (labels.has(v.label)) e(`${vt}: 자료 이름 중복`); labels.add(v.label);
+      if (v.type === 'string' && !v.maxLength) e(`${vt}: 문자열에는 최대 길이 필수`);
+      if (v.type === 'list' && !v.maxItems) e(`${vt}: 목록에는 최대 개수 필수`);
+      if (v.type === 'enum' && !(v.values || []).length) e(`${vt}: 값 목록 필수`);
+    });
+    if (t.useSources && !(S.sources || []).length) e(`${at}: 소스를 쓰려면 기본 정보에 소스 ID를 적으세요`);
+    if (t.useSources && !t.sourcesMaxChars) w(`${at}: 소스 최대 글자 수를 정하세요 (예: 12000)`);
+    const o = t.output;
+    if (o.format === 'json' && !(o.fields || []).length) e(`${at}: JSON 출력에는 결과 필드가 필요 — 서버가 이 형식으로 검증합니다`);
+    if (o.min != null && o.max != null && o.min > o.max) e(`${at}: 최소 개수가 최대보다 큼`);
+    (o.fields || []).forEach(f => { if (f.type === 'enum' && !(f.values || []).length) e(`${at} 결과 '${f.name}': 값 목록 필수`); });
+  });
+  return out;
+}
+
+/* ---------- output ---------- */
+function clean(v) {
+  if (Array.isArray(v)) return v.map(clean).filter(x => x !== undefined);
+  if (v && typeof v === 'object') {
+    const o = {}; for (const [k, x] of Object.entries(v)) { const c = clean(x); if (c === '' || c === undefined || c === null || (Array.isArray(c) && !c.length && !['steps', 'templates', 'inputs'].includes(k))) continue; o[k] = c; }
+    return o;
+  }
+  return typeof v === 'string' ? v.trim() : v;
+}
+function spec() { return clean(S); }
+function update() {
+  const issues = lint();
+  const ul = document.getElementById('lint');
+  ul.replaceChildren(...(issues.length ? issues.map(([k, t]) => h('li', { class: k, text: t })) : [h('li', { class: 'ok', text: '오류 없음' })]));
+  document.getElementById('preview').textContent = JSON.stringify(spec(), null, 2);
+  document.querySelector('[data-act=download]').disabled = issues.some(([k]) => k === 'e');
+  save();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('input', ev => {
+  const el = ev.target; const path = el.dataset?.path; if (!path) return;
+  const kind = el.dataset.kind;
+  let v = kind === 'bool' ? el.checked : el.value;
+  if (kind === 'int') v = el.value === '' ? undefined : Math.max(0, parseInt(el.value, 10) || 0);
+  if (kind === 'csv') v = el.value.split(',').map(x => x.trim()).filter(Boolean);
+  if (kind === 'lines') v = el.value.split('\n').map(x => x.trim()).filter(Boolean);
+  set(path, v);
+  if (/\.type$/.test(path) && path.includes('inputs')) render(); else update();
+});
+document.addEventListener('change', ev => { if (ev.target.tagName === 'SELECT' || ev.target.type === 'checkbox') ev.target.dispatchEvent(new Event('input', { bubbles: true })); });
+const NEW = {
+  steps: () => ({ id: `step${S.steps.length + 1}`, title: '', guide: '', fields: [], actions: [] }),
+  fields: () => ({ id: '', label: '', type: 'text', required: false }),
+  actions: () => ({ id: '', label: '', busy: '', template: '', result: 'list', editable: true, addMore: false }),
+  templates: () => ({ id: '', title: '', task: '', rules: [], inputs: [], useSources: false, style: 'ham', output: { format: 'json', listName: 'items', fields: [{ name: 'text', type: 'string', desc: '' }] }, examples: [] }),
+  inputs: () => ({ name: '', label: '', type: 'string', from: '' }),
+  exports: () => ({ type: 'xlsx', filename: '', sheets: [{ name: '', from: '', columns: [] }] }),
+};
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const { act, path, idx } = b.dataset;
+  if (act === 'add') { const list = get(path) || []; const kind = path.split('.').pop(); list.push((NEW[kind] || NEW.fields)()); set(path, list); render(); }
+  else if (act === 'del') { get(path).splice(Number(idx), 1); render(); }
+  else if (act === 'download') {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(spec(), null, 2) + '\n'], { type: 'application/json' }));
+    const a = h('a', { href: url, download: 'app-spec.json' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  else if (act === 'copy') navigator.clipboard?.writeText(JSON.stringify(spec(), null, 2)).then(() => { b.textContent = '복사됨'; setTimeout(() => b.textContent = '복사', 1500); });
+  else if (act === 'load-pick') document.getElementById('load').click();
+  else if (act === 'reset') { S = blank(); render(); }
+});
+document.getElementById('load').addEventListener('change', async ev => {
+  const file = ev.target.files[0]; if (!file) return;
+  try {
+    const v = JSON.parse(await file.text());
+    const base = blank();
+    S = { ...base, ...v,
+      steps: (v.steps || []).map(st => ({ fields: [], actions: [], guide: '', ...st })),
+      templates: (v.templates || []).map(t => ({ rules: [], inputs: [], examples: [], style: 'ham', ...t, output: { fields: [], ...(t.output || {}) } })),
+      sources: v.sources || [], exports: (v.exports || []).map(x => ({ sheets: [{ name: '', from: '', columns: [] }], ...x })) };
+    render();
+  } catch { document.getElementById('lint').replaceChildren(h('li', { class: 'e', text: '불러온 파일을 app-spec.json으로 읽지 못했습니다.' })); }
+  ev.target.value = '';
+});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "id": "poll-summary",
+  "version": "1",
+  "title": "투표 이유 한 줄 정리",
+  "vars": {
+    "choice": { "type": "enum", "values": ["문제 해결", "고객 지향", "협업"] },
+    "reason": { "type": "string", "maxLength": 500 }
+  },
+  "output": {
+    "format": "json",
+    "schema": { "type": "object", "required": ["summary"], "properties": { "summary": { "type": "string", "maxLength": 120 } } }
+  },
+  "maxTokens": 300
+}

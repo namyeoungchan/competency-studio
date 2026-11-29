@@ -1,7 +1,8 @@
 """Check a workshop app (folder or .zip) against docs/apps and docs/security/data-protection.md.
 
-Usage: python3 scripts/app_check.py <app-folder-or-zip> [--json]
+Usage: python3 scripts/app_check.py <app-folder-or-zip> [--json] [--package OUT.zip]
 Exit status 1 when any error is found. Files are only read, never executed or extracted.
+--package writes an upload zip only when the check passes.
 """
 from pathlib import Path, PurePosixPath
 import json
@@ -14,6 +15,7 @@ MAX_FILES = 300
 ALLOWED_EXT = {".html", ".htm", ".css", ".js", ".mjs", ".json", ".svg", ".png", ".jpg", ".jpeg",
                ".gif", ".webp", ".ico", ".woff", ".woff2", ".ttf", ".otf", ".txt", ".md"}
 TEXT_EXT = {".html", ".htm", ".css", ".js", ".mjs", ".json", ".svg", ".txt", ".md"}
+SPEC_FILE = "app-spec.json"  # holds prompt task text; never shipped in a package
 SERVER_NAMES = {"server.js", "package.json", "package-lock.json", "requirements.txt", "dockerfile", "procfile"}
 CAPABILITIES = {"ai", "sources", "db", "forms", "downloads"}
 COMPAT = {"sample": "ai", "db": "db", "user": None, "downloads": "downloads"}
@@ -41,6 +43,12 @@ PII_VALUES = [
     (re.compile(r"(?<![\w/])[\w.+-]+@[A-Za-z][\w-]*(\.[A-Za-z][\w-]*)*\.[A-Za-z]{2,}\b"), "이메일 주소"),
 ]
 SDK_CALL = re.compile(r"\bmoco\.(ai|sources|db|forms|downloads)\b")
+TEMPLATE_LITERAL = re.compile(r"`(?:[^`\\]|\\.)*`", re.S)
+PROMPT_MARK = re.compile(r"<[가-힣][가-힣A-Za-z0-9 ·]{0,20}>|출력 형식|반드시 JSON")
+FREEFORM = re.compile(r"moco\.ai\.ask\(\s*\{[^}]*?\bprompt\s*:", re.S)
+TEMPLATE_CALL = re.compile(r"""\btemplate\s*:\s*['"]([a-z][a-z0-9-]{1,39})['"]""")
+TOKEN = re.compile(r"\{\{\s*([#^/>]?)\s*([\w.-]+)\s*\}\}|<(/?)([^<>\s/!][^<>\n]{0,30})>")
+VAR_TYPES = {"string", "number", "boolean", "enum", "list"}
 COMPAT_CALL = re.compile(r"""claude\??\.use\(\s*['"](\w+)['"]""")
 
 
@@ -85,7 +93,7 @@ def check_manifest(files, errors):
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         errors.append(f"manifest.json을 읽을 수 없음: {e}")
         return None
-    allowed = {"id", "name", "version", "entry", "sdk", "capabilities", "sources", "ai"}
+    allowed = {"id", "name", "version", "entry", "sdk", "capabilities", "templates", "sources", "ai"}
     for key in set(m) - allowed:
         errors.append(f"manifest.json: 알 수 없는 항목 {key}")
     if not re.fullmatch(r"[a-z][a-z0-9-]{1,39}", str(m.get("id", ""))):
@@ -103,12 +111,168 @@ def check_manifest(files, errors):
         if not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", str(sid)):
             errors.append(f"manifest.json: 소스 ID 형식 오류 {sid}")
     ai = m.get("ai", {})
-    if ai and (ai.get("format", "text") not in ("text", "json") or not 1 <= int(ai.get("maxTokens", 4096)) <= 8192):
-        errors.append("manifest.json: ai.format은 text·json, ai.maxTokens는 1~8192")
+    for key in set(ai) - {"maxTokens", "freeform"}:
+        errors.append(f"manifest.json: ai.{key}은 쓰지 않음 (출력 형식은 템플릿마다 정함)")
+    if not isinstance(ai.get("maxTokens", 4096), int) or not 1 <= ai.get("maxTokens", 4096) <= 8192:
+        errors.append("manifest.json: ai.maxTokens는 1~8192 정수")
+    for tid in m.get("templates", []):
+        if not re.fullmatch(r"[a-z][a-z0-9-]{1,39}", str(tid)):
+            errors.append(f"manifest.json: 템플릿 ID 형식 오류 {tid}")
     entry = m.get("entry", "index.html")
     if entry not in files:
         errors.append(f"manifest.json: entry {entry} 파일 없음")
     return m
+
+
+def check_var(path, spec, errors, item=False):
+    kind = spec.get("type") if isinstance(spec, dict) else None
+    if kind not in VAR_TYPES or (item and kind == "list"):
+        errors.append(f"{path}: type은 {'string·number·boolean·enum' if item else 'string·number·boolean·enum·list'}")
+    elif kind == "string" and not (isinstance(spec.get("maxLength"), int) and 1 <= spec["maxLength"] <= 20000):
+        errors.append(f"{path}: 문자열 변수에는 maxLength(1~20000) 필수")
+    elif kind == "enum" and not (isinstance(spec.get("values"), list) and spec["values"]):
+        errors.append(f"{path}: enum에는 values 목록 필수")
+    elif kind == "list":
+        if not (isinstance(spec.get("maxItems"), int) and 1 <= spec["maxItems"] <= 200):
+            errors.append(f"{path}: 목록 변수에는 maxItems(1~200) 필수")
+        fields = spec.get("item")
+        if not isinstance(fields, dict) or not fields:
+            errors.append(f"{path}: 목록 변수에는 item 필드 선언 필수")
+        else:
+            for name, sub in fields.items():
+                check_var(f"{path}.{name}", sub, errors, item=True)
+    return kind
+
+
+def check_body(tid, body, meta, kinds, partials, errors, warnings):
+    """Placeholders must be declared, sections balanced, and untrusted text kept inside XML tags."""
+    where = f"prompts/{tid}.md"
+    tags, sections, used = [], [], set()
+    for m in TOKEN.finditer(body):
+        if m[4] is not None:
+            name = m[4].strip()
+            if m[3]:
+                if tags and tags[-1] == name:
+                    tags.pop()
+                else:
+                    errors.append(f"{where}: </{name}> 짝이 맞지 않음")
+            else:
+                tags.append(name)
+            continue
+        op, name = m[1], m[2]
+        item = sections[-1][2] if sections and sections[-1][1] == "list" else {}
+        if op == ">":
+            if name not in meta.get("partials", []) or name not in partials:
+                errors.append(f"{where}: partial {name}이 메타 partials나 _partials/에 없음")
+        elif op in "#^" and op:
+            kind = kinds.get(name, ("",))[0]
+            if kind not in ("boolean", "list"):
+                errors.append(f"{where}: 섹션 {{{{{op}{name}}}}}은 boolean·list 변수만")
+            if kind == "list" and not tags:
+                errors.append(f"{where}: 목록 {name}이 <태그> 밖에 있음 — 참가자 입력은 태그 안에만 둠")
+            sections.append((name, kind, kinds.get(name, ("", {}))[1] if kind == "list" else {}))
+            used.add(name)
+        elif op == "/":
+            if not sections or sections[-1][0] != name:
+                errors.append(f"{where}: {{{{/{name}}}}} 짝이 맞지 않음")
+            else:
+                sections.pop()
+        elif name == "sources":
+            if "sources" not in meta:
+                errors.append(f"{where}: {{{{sources}}}}를 쓰려면 메타에 sources 필요")
+            if not tags:
+                errors.append(f"{where}: {{{{sources}}}}가 <태그> 밖에 있음")
+        elif name in item:
+            if item[name].get("type") == "string" and not tags:
+                errors.append(f"{where}: {name}이 <태그> 밖에 있음 — 참가자 입력은 태그 안에만 둠")
+        elif name in kinds:
+            used.add(name)
+            if kinds[name][0] == "list":
+                errors.append(f"{where}: 목록 {name}은 {{{{#{name}}}}}…{{{{/{name}}}}}로 씀")
+            elif kinds[name][0] == "string" and not tags:
+                errors.append(f"{where}: {name}이 <태그> 밖에 있음 — 참가자 입력은 태그 안에만 둠")
+        else:
+            errors.append(f"{where}: 선언되지 않은 변수 {name}")
+    for name in tags:
+        errors.append(f"{where}: <{name}> 닫히지 않음")
+    for name, *_ in sections:
+        errors.append(f"{where}: {{{{#{name}}}}} 닫히지 않음")
+    for name in sorted(set(kinds) - used):
+        warnings.append(f"{where}: 변수 {name}을 본문에서 쓰지 않음")
+
+
+def check_templates(files, manifest, errors, warnings):
+    prompts = {p[len("prompts/"):]: b for p, b in files.items() if p.startswith("prompts/")}
+    declared = set(manifest.get("templates", [])) if manifest else set()
+    if prompts and manifest and "ai" not in manifest.get("capabilities", []):
+        errors.append("manifest.json: prompts/가 있으면 capabilities에 ai 필요")
+    partials, ids = {}, set()
+    for rel, data in prompts.items():
+        if rel.startswith("_partials/"):
+            if re.fullmatch(r"_partials/[a-z][a-z0-9-]{0,39}\.md", rel):
+                partials[rel[10:-3]] = data
+            else:
+                errors.append(f"prompts/{rel}: partial 이름은 _partials/<영소문자-하이픈>.md")
+        elif m := re.fullmatch(r"([a-z][a-z0-9-]{1,39})\.(json|md|cases\.json)", rel):
+            ids.add(m[1])
+        else:
+            errors.append(f"prompts/{rel}: 템플릿 파일은 <ID>.json·<ID>.md·<ID>.cases.json")
+    cap = (manifest or {}).get("ai", {}).get("maxTokens", 4096)
+    for tid in sorted(ids):
+        meta_raw, body_raw = prompts.get(f"{tid}.json"), prompts.get(f"{tid}.md")
+        if meta_raw is None or body_raw is None:
+            errors.append(f"prompts/{tid}: .json과 .md가 함께 있어야 함")
+            continue
+        try:
+            meta = json.loads(meta_raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            errors.append(f"prompts/{tid}.json을 읽을 수 없음: {e}")
+            continue
+        where = f"prompts/{tid}.json"
+        for key in set(meta) - {"id", "version", "title", "partials", "vars", "sources", "output", "maxTokens"}:
+            errors.append(f"{where}: 알 수 없는 항목 {key}")
+        if meta.get("id") != tid:
+            errors.append(f"{where}: id가 파일 이름과 다름")
+        if not re.fullmatch(r"\d+(\.\d+){0,2}", str(meta.get("version", ""))):
+            errors.append(f"{where}: version은 1, 1.2, 1.2.3 형식")
+        kinds = {}
+        for name, spec in (meta.get("vars") or {}).items():
+            if name == "sources" or not re.fullmatch(r"[A-Za-z][\w-]{0,39}", name):
+                errors.append(f"{where}: 변수 이름 {name} 사용 불가")
+            kinds[name] = (check_var(f"{where}: vars.{name}", spec, errors), spec.get("item", {}) if isinstance(spec, dict) else {})
+        if "sources" in meta and not (isinstance(meta["sources"], dict) and isinstance(meta["sources"].get("maxChars"), int)
+                                      and 1 <= meta["sources"]["maxChars"] <= 50000):
+            errors.append(f"{where}: sources.maxChars(1~50000) 필수")
+        out = meta.get("output") or {}
+        if out.get("format") not in ("text", "json"):
+            errors.append(f"{where}: output.format은 text·json")
+        elif out["format"] == "json" and not (isinstance(out.get("schema"), dict) and out["schema"].get("type")):
+            errors.append(f"{where}: JSON 출력에는 output.schema 필수 — 서버가 응답을 검증함")
+        if not (isinstance(meta.get("maxTokens"), int) and 1 <= meta["maxTokens"] <= cap):
+            errors.append(f"{where}: maxTokens는 1~{cap}(매니페스트 ai.maxTokens 이하)")
+        check_body(tid, body_raw.decode("utf-8", errors="replace"), meta, kinds, partials, errors, warnings)
+        cases_raw = prompts.get(f"{tid}.cases.json")
+        if cases_raw is None:
+            warnings.append(f"prompts/{tid}.cases.json 없음 — 미리보기에서 돌릴 사례를 3개 이상 둠")
+        else:
+            try:
+                cases = json.loads(cases_raw.decode("utf-8"))
+                assert isinstance(cases, list)
+            except (UnicodeDecodeError, json.JSONDecodeError, AssertionError):
+                errors.append(f"prompts/{tid}.cases.json은 사례 객체의 배열이어야 함")
+                cases = []
+            if 0 < len(cases) < 3:
+                warnings.append(f"prompts/{tid}.cases.json: 사례 {len(cases)}개 — 정상·경계·악성 3개 이상 권장")
+            if cases and not any(c.get("attack") for c in cases if isinstance(c, dict)):
+                warnings.append(f"prompts/{tid}.cases.json: 악성 입력 사례(attack: true) 없음")
+            for c in cases:
+                for name in set((c.get("vars") or {}) if isinstance(c, dict) else {}) - set(kinds):
+                    errors.append(f"prompts/{tid}.cases.json: {c.get('name', '?')} — 선언되지 않은 변수 {name}")
+        if manifest and tid not in declared:
+            errors.append(f"manifest.json: 템플릿 {tid}가 templates에 없음")
+    for tid in sorted(declared - ids):
+        errors.append(f"manifest.json: 템플릿 {tid}의 prompts/{tid}.json·.md 없음")
+    return ids
 
 
 def check(target):
@@ -121,8 +285,13 @@ def check(target):
         errors.append(f"전체 크기 {MAX_TOTAL // 1024 // 1024}MB 초과")
     manifest = check_manifest(files, errors)
     caps = set(manifest.get("capabilities", [])) if manifest else set()
-    used = set()
+    used, freeform, template_calls = set(), set(), set()
+    templates = check_templates(files, manifest, errors, warnings)
+    if SPEC_FILE in files:
+        warnings.append(f"{SPEC_FILE}: 프롬프트 과제가 들어 있어 --package가 제외함 — 직접 압축해 올리지 않음")
     for rel, data in files.items():
+        if rel == SPEC_FILE:
+            continue
         name = PurePosixPath(rel)
         ext = name.suffix.lower()
         if name.name.lower() in SERVER_NAMES or name.name.lower().startswith(".env") or "server" in name.parts[:-1]:
@@ -134,9 +303,15 @@ def check(target):
         if ext not in TEXT_EXT:
             continue
         text = data.decode("utf-8", errors="replace")
+        in_prompts = rel.startswith("prompts/")
         for rx, label in SECRETS:
             if rx.search(text):
                 errors.append(f"{rel}: {label} 포함 — 키는 플랫폼 시크릿에만 둠")
+        if in_prompts:
+            for rx, label in PII_VALUES:
+                if rx.search(text):
+                    warnings.append(f"{rel}: {label} 포함 — 템플릿에 실제 개인정보·고객 자료를 넣지 않음")
+            continue
         if hit := AI_HOSTS.search(text):
             errors.append(f"{rel}: 외부 AI 주소 {hit[1]} — moco.ai.ask를 씀")
         for m in REF_URL.finditer(text):
@@ -158,28 +333,51 @@ def check(target):
         for rx, label in PII_VALUES:
             if rx.search(stripped):
                 warnings.append(f"{rel}: {label} 포함 — 실제 개인정보·고객 자료인지 확인")
+        if ext in (".html", ".htm", ".js", ".mjs"):
+            for lit in TEMPLATE_LITERAL.finditer(text):
+                if len(lit[0]) >= 400 and PROMPT_MARK.search(lit[0]):
+                    line = text.count("\n", 0, lit.start()) + 1
+                    errors.append(f"{rel}:{line}: 앱 코드에 프롬프트 문구가 있음 — prompts/<ID>.md 템플릿으로 옮기고 moco.ai.ask({{ template, vars }})로 부름")
+            if FREEFORM.search(text):
+                freeform.add(rel)
+            template_calls.update(TEMPLATE_CALL.findall(text))
         used |= set(SDK_CALL.findall(text))
         for name_ in COMPAT_CALL.findall(text):
             if name_ not in COMPAT:
                 warnings.append(f"{rel}: claude.use('{name_}')는 호환층에 없음 — not_granted로 거부됨")
             elif COMPAT[name_]:
                 used.add(COMPAT[name_])
+                if name_ == "sample":
+                    freeform.add(rel)
     if manifest:
         for cap in sorted(used - caps):
             errors.append(f"manifest.json: 코드가 {cap}을 쓰지만 capabilities에 없음")
         if "sources" in caps and not manifest.get("sources"):
             errors.append("manifest.json: sources capability에는 sources 목록이 필요")
+        if freeform and not manifest.get("ai", {}).get("freeform"):
+            for rel in sorted(freeform):
+                errors.append(f"{rel}: 자유 프롬프트(moco.ai.ask({{ prompt }}) 또는 claude.use('sample')) — 템플릿을 쓰거나, AI 실습 앱이면 ai.freeform: true로 선언하고 승인받음")
+        elif freeform:
+            warnings.append("manifest.json: ai.freeform 사용 — 관리자 승인이 필요하고, 입력은 마스킹·예산만 적용됨")
+        for tid in sorted(template_calls - templates):
+            errors.append(f"코드가 템플릿 {tid}를 부르지만 prompts/{tid}가 없음")
     return errors, warnings
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--json"]
+    args = [a for i, a in enumerate(sys.argv[1:], 1) if a != "--json" and a != "--package" and sys.argv[i - 1] != "--package"]
     if len(args) != 1:
         sys.exit(__doc__.strip())
     target = Path(args[0])
     if not target.exists():
         sys.exit(f"{target}: 없음")
     errors, warnings = check(target)
+    package = None
+    if "--package" in sys.argv:
+        idx = sys.argv.index("--package")
+        package = Path(sys.argv[idx + 1]) if idx + 1 < len(sys.argv) else None
+        if package is None or package.suffix != ".zip":
+            sys.exit("--package 다음에 .zip 경로를 적음")
     if "--json" in sys.argv:
         print(json.dumps({"ok": not errors, "errors": errors, "warnings": warnings}, ensure_ascii=False, indent=2))
     else:
@@ -188,6 +386,17 @@ def main():
         for w in warnings:
             print("경고  " + w)
         print(f"{target}: " + ("게시 가능" if not errors else f"오류 {len(errors)}건") + (f", 경고 {len(warnings)}건" if warnings else ""))
+    if package and not errors:
+        files, _ = read_app(target)
+        package.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as out:
+            for rel in sorted(f for f in files if f != SPEC_FILE):
+                info = zipfile.ZipInfo(rel, date_time=(2026, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                out.writestr(info, files[rel])
+        print(f"패키지: {package}")
+    elif package:
+        print("오류가 있어 패키지를 만들지 않음")
     sys.exit(1 if errors else 0)
 
 

@@ -4,6 +4,9 @@
 
 | 파일 | 내용 | 수정 주체 |
 |---|---|---|
+| [spec-builder.html](spec-builder.html) | 관리자가 코드 없이 앱 단계·입력·AI 동작·프롬프트 과제를 적어 `app-spec.json`을 만드는 웹 폼. 관리자 페이지에 그대로 옮겨 쓸 수 있음 | 플랫폼 담당이 PR로 |
+| [app-spec.schema.json](app-spec.schema.json) | 앱 명세 형식 (웹 폼 출력, 스킬 입력) | 플랫폼 담당이 PR로 |
+| [build-workshop-app 스킬](../../.agents/skills/build-workshop-app/SKILL.md) | Claude Code가 명세로 앱·서버 전용 프롬프트 템플릿·업로드 zip을 만드는 절차, 템플릿 작성·최적화·보안 기준 | 플랫폼 담당이 PR로 |
 | [sdk.md](sdk.md) | SDK v1 API, 전송 규약, claude.ai 아티팩트 호환층 | 플랫폼 담당이 PR로 |
 | [manifest.schema.json](manifest.schema.json) | 앱 매니페스트 형식 | 플랫폼 담당이 PR로 |
 | [vibe-coding-guide.md](vibe-coding-guide.md) | 관리자가 외부 도구에 붙여 넣을 안내문 | 플랫폼 담당이 PR로 |
@@ -12,10 +15,21 @@
 
 ## 흐름
 
-1. 관리자가 외부 도구에 [안내문](vibe-coding-guide.md)을 붙여 넣고 앱을 만든다.
-2. `python3 scripts/app_check.py <폴더 또는 zip>`으로 확인한 뒤 관리자 화면에 올린다.
-3. 서버가 같은 검사를 다시 실행하고, 통과하면 테스트 참가 코드로 미리보기를 연다.
-4. 관리자가 승인하면 `apps.<도메인>/w/<워크숍>/<앱>/<버전>/`으로 게시한다. 게시한 버전은 바꾸지 않는다.
+1. 관리자가 [명세 작성 폼](spec-builder.html)에서 단계·입력·AI 동작·프롬프트 과제를 적고 `app-spec.json`을 내려받는다.
+2. Claude Code에서 `build-workshop-app 스킬로 app-spec.json에서 앱을 만들어 줘`라고 요청한다. 스킬이 `apps/<ID>/`에 앱과 `prompts/` 템플릿을 만들고, 검사를 통과하면 `release/apps/<ID>-<버전>.zip`을 만든다. 외부 도구에서 직접 만들 때는 [안내문](vibe-coding-guide.md)을 붙여 넣는다.
+3. `python3 scripts/app_check.py <폴더 또는 zip>`으로 확인한 뒤 관리자 화면에 올린다.
+4. 서버가 같은 검사를 다시 실행하고 `prompts/`를 템플릿 라이브러리로 옮긴다. 통과하면 테스트 참가 코드로 미리보기를 열고 템플릿 사례 파일을 돌린다.
+5. 관리자가 승인하면 `apps.<도메인>/w/<워크숍>/<앱>/<버전>/`으로 게시한다. 게시한 버전은 바꾸지 않는다.
+
+## 업로드 패키지
+
+```
+manifest.json
+index.html, assets/…          앱 출처에서 제공
+prompts/<ID>.json · .md      서버 템플릿 라이브러리로만 저장 (브라우저에 제공하지 않음)
+prompts/<ID>.cases.json      미리보기 사례
+prompts/_partials/<이름>.md   공유 규칙
+```
 
 ## 소스 라이브러리
 

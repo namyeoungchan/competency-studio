@@ -42,20 +42,22 @@
 
 ### `moco.ai.ask(request)` · capability `ai`
 
+프롬프트 문구는 앱에 두지 않는다. 앱과 함께 올린 서버 전용 템플릿(`prompts/<ID>.json`·`.md`)을 ID로 부르고 변수 값만 보낸다. 브라우저에는 템플릿이 내려가지 않으므로, 앱 스크립트를 고쳐도 바꿀 수 있는 것은 선언된 변수 값뿐이다. 템플릿 형식·서버 처리·작성법은 [프롬프트 템플릿](../../.agents/skills/build-workshop-app/references/prompt-templates.md)에 있다.
+
 | 필드 | 설명 |
 |---|---|
-| `prompt` | 사용자 메시지. 필수 |
-| `system` | 시스템 지시문. 선택 |
-| `attach` | `moco.sources.search`가 돌려준 `ref` 목록. 서버가 원문을 붙여 보낸다 |
-| `format` | `"text"`(기본) 또는 `"json"`. json이면 서버가 JSON 객체 하나로 파싱해 `json`에 담는다 |
-| `maxTokens` | 출력 상한. 매니페스트 `ai.maxTokens`를 넘을 수 없다 |
+| `template` | 매니페스트 `templates`에 있는 템플릿 ID. 필수 |
+| `vars` | 템플릿 메타에 선언한 변수만. 형식·길이·개수를 넘으면 `invalid_vars` |
+| `attach` | `moco.sources.search`가 돌려준 `ref` 목록. 템플릿에 `sources`가 있어야 한다 |
 | `signal` | `AbortSignal`. 취소하면 `cancelled` |
 
 ```js
 { text, json, truncated, usage: { inputTokens, outputTokens } }
 ```
 
-서버는 prompt·system·첨부 원문을 합친 뒤 개인정보를 마스킹하고, 대기열·예산을 확인해 호출한다. 사용량은 참가 코드·앱 ID로 기록된다.
+서버는 변수를 검증·무력화(`<` `>` `{{` `}}` → 전각)하고 한 번만 렌더링한 뒤, 고정 가드 문구를 붙이고 개인정보를 마스킹해 호출한다. JSON 출력은 템플릿 스키마로 검증한다. 사용량은 참가 코드·앱·템플릿 ID로 기록된다.
+
+자유 프롬프트 `moco.ai.ask({ prompt, system })`는 매니페스트에 `ai.freeform: true`를 선언하고 관리자가 승인한 AI 실습 앱에서만 쓸 수 있다. 이때도 마스킹·예산·사용량 기록은 같다.
 
 ### `moco.sources.list()` · `moco.sources.search(query)` · capability `sources`
 
@@ -98,7 +100,7 @@ sandbox iframe은 직접 내려받지 못하므로 플랫폼 화면이 대신 �
 
 ## 오류 코드
 
-`not_granted`, `closed`, `cancelled`, `rate_limited`, `budget_exceeded`, `prompt_too_large`, `masking_failed`, `invalid_json`, `refused`, `quota_exceeded`, `server`
+`not_granted`, `closed`, `cancelled`, `rate_limited`, `budget_exceeded`, `prompt_too_large`, `masking_failed`, `invalid_vars`, `template_not_found`, `output_invalid`, `refused`, `quota_exceeded`, `server`
 
 ## claude.ai 아티팩트 호환층
 
@@ -106,7 +108,7 @@ claude.ai에서 만든 앱을 크게 고치지 않고 올릴 수 있도록, SDK�
 
 | `use(name)` | 반환 | SDK 대응 |
 |---|---|---|
-| `"sample"` | `fn(prompt, { signal })` → `{ text, truncated }`, `fn.json(prompt)` → 객체 | `ai.ask({ prompt, format })` |
+| `"sample"` | `fn(prompt, { signal })` → `{ text, truncated }`, `fn.json(prompt)` → 객체 | 자유 프롬프트 `ai.ask({ prompt })`. `ai.freeform` 승인이 없으면 `not_granted`이므로, 옮길 때는 템플릿 호출로 바꾼다 |
 | `"db"` | `collection(path).doc(id).set/delete`, `.where(f, "==", v)`, `.onSnapshot(cb, err)` | `db`. `data/users/<id>/ws/<이름>` 경로는 `<이름>`으로, 공용 `sources`는 읽기 전용 빈 목록으로 바꾼다 |
 | `"user"` | `id()` → 참가 코드, `isOwner()` → `false` | `participant()` |
 | `"downloads"` | `save({ filename, data })` | `downloads.save` |

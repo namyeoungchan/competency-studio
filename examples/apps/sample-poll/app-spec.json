@@ -1,0 +1,35 @@
+{
+  "id": "sample-poll",
+  "name": "역량 우선순위 투표",
+  "version": "2",
+  "purpose": "워크숍 참가자가 자기 직무에서 가장 중요한 역량에 투표하고 이유를 적는다. 진행자는 실시간 집계를 보고 토론을 시작한다.",
+  "users": "현업 실무자 20~50명, 1일차 도입",
+  "steps": [
+    {
+      "id": "vote",
+      "title": "투표",
+      "guide": "가장 중요한 역량을 고르고 이유를 적어 주세요.",
+      "fields": [
+        { "id": "choice", "label": "중요한 역량", "type": "select", "required": true, "options": ["문제 해결", "고객 지향", "협업"] },
+        { "id": "reason", "label": "고른 이유", "type": "textarea", "maxLength": 500 }
+      ],
+      "actions": [
+        { "id": "summarize", "label": "제출", "busy": "이유를 정리하고 있어요", "template": "poll-summary", "result": "text", "editable": false, "addMore": false }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "poll-summary",
+      "title": "투표 이유 한 줄 정리",
+      "task": "참가자가 '고른 역량'을 가장 중요하다고 본 이유를 '고른 이유'에서 찾아 한 문장으로 정리합니다.",
+      "rules": ["참가자의 표현을 살리되 60자 안으로 씁니다.", "이유가 비어 있거나 역량과 관계가 없으면 \"이유가 구체적이지 않음\"이라고 씁니다."],
+      "inputs": [
+        { "name": "choice", "label": "고른 역량", "type": "enum", "from": "vote.choice", "values": ["문제 해결", "고객 지향", "협업"] },
+        { "name": "reason", "label": "고른 이유", "type": "string", "from": "vote.reason", "maxLength": 500 }
+      ],
+      "style": "none",
+      "output": { "format": "json", "fields": [{ "name": "summary", "type": "string", "desc": "한 문장 요약", "maxLength": 120 }] }
+    }
+  ]
+}

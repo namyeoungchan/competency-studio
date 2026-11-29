@@ -3,30 +3,84 @@
   "title": "moco 워크숍 앱 매니페스트",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "name", "version", "sdk", "capabilities"],
+  "required": [
+    "id",
+    "name",
+    "version",
+    "sdk",
+    "capabilities"
+  ],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$", "description": "워크숍 안에서 고유한 앱 ID" },
-    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
-    "version": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+){0,2}$", "description": "게시할 때마다 올린다. 게시한 버전은 바꾸지 않는다" },
-    "entry": { "type": "string", "default": "index.html", "pattern": "^[A-Za-z0-9._/-]+\\.html$" },
-    "sdk": { "const": "1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,39}$",
+      "description": "워크숍 안에서 고유한 앱 ID"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+){0,2}$",
+      "description": "게시할 때마다 올린다. 게시한 버전은 바꾸지 않는다"
+    },
+    "entry": {
+      "type": "string",
+      "default": "index.html",
+      "pattern": "^[A-Za-z0-9._/-]+\\.html$"
+    },
+    "sdk": {
+      "const": "1"
+    },
     "capabilities": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "enum": ["ai", "sources", "db", "forms", "downloads"] }
+      "items": {
+        "enum": [
+          "ai",
+          "sources",
+          "db",
+          "forms",
+          "downloads"
+        ]
+      }
+    },
+    "templates": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{1,39}$"
+      },
+      "description": "prompts/<ID>.json·.md로 함께 올리는 서버 전용 템플릿"
     },
     "sources": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$" },
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{1,63}$"
+      },
       "description": "소스 라이브러리에 등록된 ID. 원문은 앱에 넣지 않는다"
     },
     "ai": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "format": { "enum": ["text", "json"], "default": "text" },
-        "maxTokens": { "type": "integer", "minimum": 1, "maximum": 8192, "default": 4096 }
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192,
+          "default": 4096,
+          "description": "템플릿별 maxTokens의 상한"
+        },
+        "freeform": {
+          "type": "boolean",
+          "default": false,
+          "description": "moco.ai.ask({ prompt }) 자유 프롬프트 허용. AI 실습 앱만, 관리자 승인 필요"
+        }
       }
     }
   }

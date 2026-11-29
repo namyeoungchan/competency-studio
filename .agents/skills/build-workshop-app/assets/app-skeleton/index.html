@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>워크숍 앱 기본 틀</title>
+<link rel="stylesheet" href="/_moco/fonts/noto-sans-kr.css">
+<script src="/_moco/sdk.v1.js"></script>
+<script src="/_moco/vendor/xlsx@0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root { --ink: #1B2A2B; --teal: #0F6E6A; --pale: #EAF2F0; --line: #C9DCD8; --err: #B5502F; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans KR", system-ui, sans-serif; color: var(--ink); background: #fff; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  main { max-width: 880px; margin: 0 auto; padding: 20px; }
+  .steps { display: flex; gap: 8px; margin-bottom: 16px; }
+  .steps button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; }
+  .steps button[aria-current="step"] { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .guide { background: var(--pale); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+  textarea, input { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+  .row { display: flex; gap: 8px; margin: 12px 0; }
+  .btn { border: 0; border-radius: 6px; padding: 8px 14px; background: var(--teal); color: #fff; font: inherit; }
+  .btn.sub { background: #fff; color: var(--teal); border: 1px solid var(--teal); }
+  .btn:disabled { opacity: .5; }
+  ul.items { list-style: none; padding: 0; }
+  ul.items li { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .tag { font-size: 12px; color: #5B6B6C; white-space: nowrap; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 6px; display: none; }
+  #toast.err { background: var(--err); }
+</style>
+</head>
+<body>
+<header><strong>워크숍 앱 기본 틀</strong><span id="savestate" class="tag"></span></header>
+<main id="app"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+const STEPS = [
+  { id: 'topic', title: '주제', guide: '토론할 주제를 적어 주세요.' },
+  { id: 'ideas', title: '아이디어', guide: 'AI 제안을 받고 직접 고쳐 보세요. 고친 항목은 다시 제안받아도 바뀌지 않아요.' },
+];
+const ERRORS = {
+  rate_limited: '요청이 몰렸습니다. 잠시 후 다시 눌러 주세요.', budget_exceeded: '이번 워크숍의 AI 사용 한도에 도달했습니다. 진행자에게 알려 주세요.',
+  closed: '워크숍이 종료되어 더 이상 입력할 수 없습니다.', prompt_too_large: '입력 분량이 많습니다. 내용을 줄여 다시 시도해 주세요.',
+  invalid_vars: '입력 형식이 맞지 않습니다. 길이를 확인해 주세요.', output_invalid: '응답 형식이 맞지 않았습니다. 한 번 더 눌러 주세요.',
+  masking_failed: '보안 처리 중 문제가 생겨 요청을 보내지 않았습니다. 다시 시도해 주세요.', not_granted: '이 기능을 사용할 권한이 없습니다.',
+  server: '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.',
+};
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const btn = (text, act, props = {}, data = {}) => { const b = el('button', { textContent: text, ...props }); Object.assign(b.dataset, { act, ...data }); return b; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const store = moco.db.collection('projects');
+const S = { step: 0, busy: null, closed: false, data: { id: 'main', topic: '', items: [] } };
+
+function toast(text, kind) { const t = $('#toast'); t.textContent = text; t.className = kind || ''; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500); }
+let saveTimer;
+function touch() {
+  $('#savestate').textContent = '저장 중…'; clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => store.doc(S.data.id).set(S.data).then(() => $('#savestate').textContent = '저장됨').catch(() => toast('저장하지 못했습니다.', 'err')), 900);
+}
+
+async function run(template, vars) {
+  S.busy = { template, ctrl: new AbortController() }; render();
+  try { return (await moco.ai.ask({ template, vars, signal: S.busy.ctrl.signal })).json; }
+  catch (e) { if (e.code !== 'cancelled') toast(ERRORS[e.code] || ERRORS.server, 'err'); return null; }
+  finally { S.busy = null; render(); }
+}
+async function suggest(more) {
+  const keep = more ? S.data.items : S.data.items.filter(x => x.by === 'user');
+  const r = await run('ideas', { topic: S.data.topic, more, existing: keep.map(x => ({ text: x.text })) });
+  if (!r) return;
+  const seen = new Set(keep.map(x => x.text));
+  S.data.items = [...keep, ...r.items.filter(x => !seen.has(x.text)).map(x => ({ id: uid(), text: x.text, by: 'ai' }))];
+  touch(); render();
+}
+async function exportXlsx() {
+  const ws = XLSX.utils.aoa_to_sheet([['주제', S.data.topic], [], ['아이디어', '작성'], ...S.data.items.map(x => [x.text, x.by === 'user' ? '직접' : 'AI'])]);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '아이디어');
+  await moco.downloads.save({ filename: '아이디어.xlsx', data: XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), type: 'xlsx' });
+}
+
+function render() {
+  const app = $('#app'); const step = STEPS[S.step]; const lock = S.closed || !!S.busy;
+  const nav = el('div', { className: 'steps' }, ...STEPS.map((s, i) => {
+    const b = btn(`${i + 1}. ${s.title}`, 'go', { disabled: i > 0 && !S.data.topic.trim() }, { i });
+    if (i === S.step) b.setAttribute('aria-current', 'step'); return b;
+  }));
+  const body = el('section');
+  if (step.id === 'topic') {
+    const ta = el('textarea', { rows: 3, value: S.data.topic, disabled: S.closed, maxLength: 300 });
+    ta.addEventListener('input', () => { S.data.topic = ta.value; touch(); });
+    body.append(ta, el('div', { className: 'row' }, btn('다음', 'go', { className: 'btn' }, { i: 1 })));
+  } else {
+    const list = el('ul', { className: 'items' }, ...S.data.items.map(x => {
+      const inp = el('input', { value: x.text, disabled: S.closed });
+      inp.addEventListener('change', () => { x.text = inp.value; x.by = 'user'; touch(); render(); });
+      return el('li', {}, inp, el('span', { className: 'tag', textContent: x.by === 'user' ? '직접' : 'AI' }));
+    }));
+    const row = el('div', { className: 'row' },
+      btn(S.data.items.length ? '다시 제안받기' : '아이디어 제안받기', 'suggest', { className: 'btn', disabled: lock }),
+      btn('더 제안받기', 'more', { className: 'btn sub', disabled: lock || !S.data.items.length }),
+      btn('엑셀로 내려받기', 'export', { className: 'btn sub', disabled: !S.data.items.length }));
+    if (S.busy) row.append(btn('취소', 'cancel', { className: 'btn sub' }));
+    body.append(row, list);
+  }
+  app.replaceChildren(nav, el('p', { className: 'guide', textContent: S.closed ? '워크숍이 종료되었습니다. 결과는 내려받을 수 있습니다.' : step.guide }), body);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  if (act === 'go') { S.step = Number(b.dataset.i); render(); }
+  else if (act === 'suggest') suggest(false);
+  else if (act === 'more') suggest(true);
+  else if (act === 'cancel') S.busy?.ctrl.abort();
+  else if (act === 'export') exportXlsx().catch(() => toast('내려받지 못했습니다.', 'err'));
+});
+moco.on('closed', () => { S.closed = true; render(); });
+store.doc('main').get().then(d => { if (d) S.data = d; render(); }).catch(() => render());
+</script>
+</body>
+</html>

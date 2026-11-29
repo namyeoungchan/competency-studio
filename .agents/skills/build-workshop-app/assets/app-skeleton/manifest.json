@@ -1,0 +1,10 @@
+{
+  "id": "app-skeleton",
+  "name": "워크숍 앱 기본 틀",
+  "version": "1",
+  "entry": "index.html",
+  "sdk": "1",
+  "capabilities": ["ai", "db", "downloads"],
+  "templates": ["ideas"],
+  "ai": { "maxTokens": 2000 }
+}

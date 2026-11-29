@@ -1,0 +1,25 @@
+{
+  "id": "ideas",
+  "version": "1",
+  "title": "주제별 아이디어 제안",
+  "partials": ["style-ham"],
+  "vars": {
+    "topic": { "type": "string", "maxLength": 300 },
+    "existing": { "type": "list", "maxItems": 50, "item": { "text": { "type": "string", "maxLength": 200 } } },
+    "more": { "type": "boolean" }
+  },
+  "output": {
+    "format": "json",
+    "schema": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array", "minItems": 3, "maxItems": 5,
+          "items": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "maxLength": 200 } } }
+        }
+      }
+    }
+  },
+  "maxTokens": 1500
+}
