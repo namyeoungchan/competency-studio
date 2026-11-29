@@ -57,6 +57,13 @@
   .assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
   .asset { border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--bg); font-size: 12px; }
   .asset img { width: 100%; height: 80px; object-fit: contain; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 12px 12px; border-radius: 4px; }
+  .ask { border: 1px solid var(--teal); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: var(--bg); }
+  .ask .mode { font-size: 12px; color: var(--grey); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chips button { font-size: 12.5px; padding: 3px 10px; border-color: var(--line); color: var(--ink); }
+  .log { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; max-height: 140px; overflow: auto; }
+  .log li { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  .log .no { color: var(--err); }
   .pv-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .pv-bar button[aria-pressed="true"] { background: var(--teal); color: #fff; }
   .pv-frame { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
@@ -590,6 +597,7 @@ function designSection() {
   return h('section', {},
     h('h2', { text: '2. 디자인' }),
     h('p', { class: 'hint', text: '디자인 템플릿을 고른 뒤 색·글꼴·배치를 바꾸고 이미지를 등록합니다. 오른쪽 미리보기에 바로 반영되고, 만들어지는 앱도 같은 디자인 키트를 씁니다.' }),
+    askBox(),
     presets,
     h('div', { class: 'grid' },
       color('주 색 (버튼·선택)', 'primary'), color('강조 색', 'accent'), color('배경', 'background'), color('면 색 (카드·안내)', 'surface'), color('글자 색', 'text')),
@@ -606,6 +614,100 @@ function designSection() {
       h('label', {}, '파일', h('input', { type: 'file', id: 'asset-file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml' }))),
     h('p', { class: 'hint', id: 'asset-msg' }),
     assets);
+}
+
+/* ---------- design by prompt ---------- */
+const AI_READY = !!(window.moco && window.moco.ai && window.moco.ai.ask);
+const hist = { past: [], future: [] }; const designLog = []; let designReq = '';
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+const LABEL = { primary: '주 색', accent: '강조 색', background: '배경', surface: '면 색', text: '글자 색', font: '글꼴', radius: '모서리', density: '간격', layout: '단계 배치', header: '머리글' };
+function askBox() {
+  const ta = h('textarea', { rows: 2, id: 'design-req', placeholder: '예: 버튼을 남색으로 하고 모서리를 더 둥글게' }); ta.value = designReq;
+  ta.addEventListener('input', () => { designReq = ta.value; });
+  const examples = ['버튼을 남색으로', '모서리를 더 둥글게', '전체를 어둡게', '왼쪽 단계 목록으로', '따뜻한 느낌으로', '간격을 넓게'];
+  return h('div', { class: 'ask' },
+    h('strong', { text: '말로 고치기' }),
+    h('div', { class: 'mode', text: AI_READY ? 'AI가 요청을 해석합니다 (서버 템플릿 design-edit). 허용된 값만 바뀝니다.' : '빠른 명령으로 해석합니다 (오프라인). 관리자 페이지에서는 AI가 해석합니다. 허용된 값만 바뀝니다.' }),
+    ta,
+    h('div', { class: 'bar' },
+      h('button', { type: 'button', class: 'primary', text: '적용', data: { act: 'design-ask' } }),
+      h('button', { type: 'button', text: '되돌리기', disabled: !hist.past.length, data: { act: 'design-undo' } }),
+      h('button', { type: 'button', text: '다시 하기', disabled: !hist.future.length, data: { act: 'design-redo' } })),
+    h('div', { class: 'chips' }, ...examples.map(x => h('button', { type: 'button', text: x, data: { act: 'design-example', key: x } }))),
+    h('ul', { class: 'log' }, ...designLog.slice(-8).reverse().map(([ok, t]) => h('li', { class: ok ? '' : 'no', text: t }))));
+}
+const snap = () => { const { assets, ...rest } = S.design; return structuredClone(rest); };
+function restore(x) { S.design = { ...S.design, ...structuredClone(x) }; }
+function applyPatch(patch, source) {
+  const next = snap(), notes = [], ignored = [];
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (k === 'tokens' && v && typeof v === 'object') {
+      for (const [t, c] of Object.entries(v)) {
+        if (!(t in next.tokens)) ignored.push(t); else if (!HEX.test(c)) ignored.push(`${t}=${String(c).slice(0, 20)}`);
+        else if (next.tokens[t].toUpperCase() !== c.toUpperCase()) { notes.push(`${LABEL[t]} ${next.tokens[t]} → ${c.toUpperCase()}`); next.tokens[t] = c.toUpperCase(); }
+      }
+    } else if (k === 'font' && FONTS.includes(v)) { if (next.font !== v) { notes.push(`${LABEL[k]} ${next.font} → ${v}`); next.font = v; } }
+    else if (k === 'radius' && Number.isInteger(v) && v >= 0 && v <= 24) { if (next.radius !== v) { notes.push(`${LABEL[k]} ${next.radius} → ${v}`); next.radius = v; } }
+    else if ({ density: ['compact', 'cozy', 'comfortable'], layout: ['top', 'side', 'cards'], header: ['plain', 'hero'] }[k]?.includes(v)) { if (next[k] !== v) { notes.push(`${LABEL[k]} ${next[k]} → ${v}`); next[k] = v; } }
+    else ignored.push(k);
+  }
+  const tk = next.tokens;
+  if (contrast(tk.text, tk.background) < 4.5 || contrast(tk.text, tk.surface) < 4.5) {
+    designLog.push([false, `[${source}] 적용 안 함 — 글자 대비가 4.5:1 아래로 떨어짐 (배경 ${contrast(tk.text, tk.background).toFixed(1)}:1, 면 ${contrast(tk.text, tk.surface).toFixed(1)}:1) [design-kit]`]);
+    return false;
+  }
+  if (ignored.length) designLog.push([false, `[${source}] 허용되지 않은 값은 무시함: ${ignored.join(', ')}`]);
+  if (!notes.length) { designLog.push([false, `[${source}] 바뀐 값 없음`]); return false; }
+  hist.past.push(snap()); hist.future = []; if (hist.past.length > 30) hist.past.shift();
+  next.template = 'custom'; restore(next);
+  designLog.push([true, `[${source}] ${notes.join(' · ')}`]);
+  return true;
+}
+const mixHex = (a, b, t) => '#' + [0, 1, 2].map(i => { const x = parseInt(a.slice(1 + i * 2, 3 + i * 2), 16), y = parseInt(b.slice(1 + i * 2, 3 + i * 2), 16); return Math.round(x + (y - x) * t).toString(16).padStart(2, '0'); }).join('').toUpperCase();
+const COLORS = [[/빨간|빨강|레드/, '#C0392B'], [/주황|오렌지/, '#C2570C'], [/노란|노랑|옐로/, '#A27C00'], [/연두|라임/, '#5B8C1A'], [/초록|녹색|그린/, '#1E7A46'], [/청록|틸/, '#0F6E6A'], [/하늘/, '#1F7AB5'], [/파란|파랑|블루/, '#1F5FAD'], [/남색|네이비|감색/, '#2F3C7E'], [/보라|퍼플/, '#6C3FB5'], [/분홍|핑크/, '#C2185B'], [/갈색|브라운/, '#7B4B2A'], [/회색|그레이/, '#5B6B6C'], [/검정|검은|블랙/, '#212121']];
+const MOODS = [[/따뜻|포근/, { primary: '#A2442F', accent: '#C27C0E' }], [/차분|신뢰|안정/, { primary: '#2F3C7E', accent: '#5E8C7A' }], [/활기|경쾌|발랄/, { primary: '#C2185B', accent: '#1F7AB5' }], [/깔끔|미니멀|심플/, { primary: '#212121', accent: '#0F6E6A' }], [/자연|싱그/, { primary: '#1E7A46', accent: '#A27C00' }]];
+function quickParse(text) {
+  const d = snap(), changes = {}, tokens = {}, unknown = [];
+  for (const raw of text.split(/,|\n|그리고|하고|및|\s+또\s+/)) {
+    const c = raw.trim(); if (!c) continue; let hit = false;
+    if (/어둡게|다크|어두운/.test(c)) { Object.assign(tokens, { background: '#121A1A', surface: '#1C2727', text: '#E6EFED' }); if (contrast(d.tokens.primary, '#121A1A') < 3) tokens.primary = mixHex(d.tokens.primary, '#FFFFFF', .45); hit = true; }
+    else if (/밝게|라이트|흰 ?배경|하얗게/.test(c)) { Object.assign(tokens, { background: '#FFFFFF', surface: mixHex(d.tokens.primary, '#FFFFFF', .93), text: '#1B2A2B' }); hit = true; }
+    const color = !hit && COLORS.find(([rx]) => rx.test(c));
+    if (color) {
+      const key = /강조|포인트/.test(c) ? 'accent' : /배경/.test(c) ? 'background' : /글자|글씨|텍스트/.test(c) ? 'text' : /면|카드|안내/.test(c) ? 'surface' : 'primary';
+      tokens[key] = key === 'background' ? mixHex(color[1], '#FFFFFF', .93) : key === 'surface' ? mixHex(color[1], '#FFFFFF', .88) : color[1]; hit = true;
+    }
+    const mood = !hit && MOODS.find(([rx]) => rx.test(c)); if (mood) { Object.assign(tokens, mood[1]); hit = true; }
+    if (/둥글/.test(c)) { changes.radius = Math.min(24, (Number(d.radius) || 0) + 6); hit = true; }
+    if (/각지|각진|네모|직각/.test(c)) { changes.radius = 2; hit = true; }
+    if (/넓게|여유|시원/.test(c)) { changes.density = 'comfortable'; hit = true; }
+    if (/좁게|촘촘|빽빽|조밀/.test(c)) { changes.density = 'compact'; hit = true; }
+    if (/왼쪽|사이드|옆에/.test(c)) { changes.layout = 'side'; hit = true; }
+    else if (/위쪽|상단|위에/.test(c)) { changes.layout = 'top'; hit = true; }
+    else if (/카드|가운데/.test(c) && !color) { changes.layout = 'cards'; hit = true; }
+    if (/배너|대표 ?이미지|히어로/.test(c)) { changes.header = /없애|빼|지워|없이|기본/.test(c) ? 'plain' : 'hero'; hit = true; }
+    if (/ibm|플렉스|plex/i.test(c)) { changes.font = 'IBM Plex Sans KR'; hit = true; }
+    if (/노토|noto/i.test(c)) { changes.font = 'Noto Sans KR'; hit = true; }
+    if (!hit) unknown.push(c);
+  }
+  if (Object.keys(tokens).length) changes.tokens = tokens;
+  return { changes, unsupported: unknown.join(', ') };
+}
+async function askDesign() {
+  const req = designReq.trim(); if (!req) return;
+  if (req.length > 500) { designLog.push([false, '요청은 500자 이하로 적어 주세요']); return render(); }
+  let result;
+  if (AI_READY) {
+    try {
+      const { json } = await window.moco.ai.ask({ template: 'design-edit', vars: { request: req, current: JSON.stringify(snap()) } });
+      result = { changes: json.changes, unsupported: json.unsupported, summary: json.summary, source: 'AI' };
+    } catch (e) { designLog.push([false, `AI 요청 실패 (${e.code || 'server'}) — 빠른 명령으로 해석합니다`]); }
+  }
+  if (!result) result = { ...quickParse(req), source: '빠른 명령' };
+  const ok = applyPatch(result.changes, result.source);
+  if (result.unsupported) designLog.push([false, `[${result.source}] 바꾸지 못한 요청: ${result.unsupported}${AI_READY ? '' : ' — 색·모서리·간격·배치·배너·글꼴·어둡게/밝게만 알아듣습니다'}`]);
+  if (ok) { designReq = ''; }
+  render();
 }
 
 /* ---------- live preview (sandboxed, no scripts) ---------- */
@@ -668,6 +770,7 @@ function renderPreview() {
 }
 function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 120); }
 window.addEventListener('resize', schedulePreview);
+document.addEventListener('keydown', ev => { if (ev.target.id === 'design-req' && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); askDesign(); } });
 
 async function addAsset(file) {
   const msg = document.getElementById('asset-msg'), role = document.getElementById('asset-role').value;
@@ -927,7 +1030,11 @@ document.addEventListener('click', ev => {
   else if (act === 'copy') navigator.clipboard?.writeText(JSON.stringify(spec(), null, 2)).then(() => { b.textContent = '복사됨'; setTimeout(() => b.textContent = '복사', 1500); });
   else if (act === 'load-pick') document.getElementById('load').click();
   else if (act === 'reset') { S = blank(); render(); }
-  else if (act === 'preset') { const keep = S.design.assets; S.design = { ...newDesign(b.dataset.key), assets: keep }; render(); }
+  else if (act === 'preset') { hist.past.push(snap()); hist.future = []; const keep = S.design.assets; S.design = { ...newDesign(b.dataset.key), assets: keep }; designLog.push([true, `[템플릿] ${DESIGNS[b.dataset.key].label} 적용`]); render(); }
+  else if (act === 'design-ask') askDesign();
+  else if (act === 'design-example') { designReq = b.dataset.key; askDesign(); }
+  else if (act === 'design-undo' && hist.past.length) { hist.future.push(snap()); restore(hist.past.pop()); designLog.push([true, '되돌림']); render(); }
+  else if (act === 'design-redo' && hist.future.length) { hist.past.push(snap()); restore(hist.future.pop()); designLog.push([true, '다시 적용']); render(); }
   else if (act === 'pv-device') { pv.device = b.dataset.key; renderPreview(); }
   else if (act === 'pv-step') { pv.step = Number(b.dataset.key); renderPreview(); }
 });

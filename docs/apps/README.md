@@ -5,6 +5,7 @@
 | 파일 | 내용 | 수정 주체 |
 |---|---|---|
 | [spec-builder.html](spec-builder.html) | 관리자가 코드 없이 앱 단계·입력·AI 동작·프롬프트 과제를 적어 `app-spec.json`을 만드는 웹 폼. 관리자 페이지에 그대로 옮겨 쓸 수 있음 | 플랫폼 담당이 PR로 |
+| [builder/prompts/](builder/prompts/) | 명세 작성 폼이 쓰는 서버 전용 템플릿 (`design-edit`: 디자인 요청 → 허용된 디자인 값 변경) | 플랫폼 담당이 PR로 |
 | [app-spec.schema.json](app-spec.schema.json) | 앱 명세 형식 (웹 폼 출력, 스킬 입력) | 플랫폼 담당이 PR로 |
 | [build-workshop-app 스킬](../../.agents/skills/build-workshop-app/SKILL.md) | Claude Code가 명세로 앱·서버 전용 프롬프트 템플릿·업로드 zip을 만드는 절차, 템플릿 작성·최적화·보안 기준 | 플랫폼 담당이 PR로 |
 | [sdk.md](sdk.md) | SDK v1 API, 전송 규약, claude.ai 아티팩트 호환층 | 플랫폼 담당이 PR로 |

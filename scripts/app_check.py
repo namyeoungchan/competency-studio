@@ -1,6 +1,7 @@
 """Check a workshop app (folder or .zip) against docs/apps and docs/security/data-protection.md.
 
 Usage: python3 scripts/app_check.py <app-folder-or-zip> [--json] [--package OUT.zip]
+       python3 scripts/app_check.py --prompts <prompts-folder>   (templates not shipped in an app, e.g. the spec builder's)
 Exit status 1 when any error is found. Files are only read, never executed or extracted.
 --package writes an upload zip only when the check passes.
 """
@@ -424,7 +425,30 @@ def check(target):
     return errors, warnings
 
 
+def check_prompts_only(folder):
+    errors, warnings = [], []
+    files = {"prompts/" + p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+    ids = {re.sub(r"\.(cases\.json|json|md)$", "", r[8:]) for r in files if not r.startswith("prompts/_partials/")}
+    manifest = {"capabilities": ["ai"], "templates": sorted(ids), "ai": {"maxTokens": 8192}}
+    check_templates(files, manifest, errors, warnings)
+    for rel, data in files.items():
+        text = data.decode("utf-8", errors="replace")
+        for rx, label in SECRETS:
+            if rx.search(text):
+                errors.append(f"{rel}: {label} 포함")
+    return errors, warnings
+
+
 def main():
+    if "--prompts" in sys.argv:
+        folder = Path(sys.argv[sys.argv.index("--prompts") + 1])
+        errors, warnings = check_prompts_only(folder)
+        for e in errors:
+            print("오류  " + e)
+        for w in warnings:
+            print("경고  " + w)
+        print(f"{folder}: " + ("템플릿 통과" if not errors else f"오류 {len(errors)}건"))
+        sys.exit(1 if errors else 0)
     args = [a for i, a in enumerate(sys.argv[1:], 1) if a != "--json" and a != "--package" and sys.argv[i - 1] != "--package"]
     if len(args) != 1:
         sys.exit(__doc__.strip())

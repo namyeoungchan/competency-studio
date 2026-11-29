@@ -19,6 +19,7 @@ jobs:
       - name: Check workshop app constraints and reference apps
         run: |
           python3 scripts/app_constraints.py --check
+          python3 scripts/app_check.py --prompts docs/apps/builder/prompts
           for app in examples/apps/*/ .agents/skills/build-workshop-app/assets/app-skeleton/; do
             python3 scripts/app_check.py "$app"
           done

@@ -455,8 +455,10 @@
             "teal",
             "navy",
             "terracotta",
-            "mono"
-          ]
+            "mono",
+            "custom"
+          ],
+          "description": "custom: 템플릿에서 말로 고치기나 직접 조정으로 바꾼 디자인"
         },
         "tokens": {
           "type": "object",

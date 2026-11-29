@@ -1,0 +1,44 @@
+{
+  "id": "design-edit",
+  "version": "1",
+  "title": "디자인 요청을 디자인 값 변경으로 바꾸기",
+  "vars": {
+    "request": { "type": "string", "maxLength": 500 },
+    "current": { "type": "string", "maxLength": 1500 }
+  },
+  "output": {
+    "format": "json",
+    "schema": {
+      "type": "object",
+      "required": ["changes", "summary"],
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tokens": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "primary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+                "accent": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+                "background": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+                "surface": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+                "text": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+              }
+            },
+            "font": { "enum": ["Noto Sans KR", "IBM Plex Sans KR"] },
+            "radius": { "type": "integer", "minimum": 0, "maximum": 24 },
+            "density": { "enum": ["compact", "cozy", "comfortable"] },
+            "layout": { "enum": ["top", "side", "cards"] },
+            "header": { "enum": ["plain", "hero"] }
+          }
+        },
+        "summary": { "type": "string", "maxLength": 120 },
+        "unsupported": { "type": "string", "maxLength": 200 }
+      }
+    }
+  },
+  "maxTokens": 600
+}
