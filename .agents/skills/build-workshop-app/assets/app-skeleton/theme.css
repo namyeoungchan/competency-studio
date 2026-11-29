@@ -1,0 +1,84 @@
+/* moco 워크숍 앱 디자인 키트 v1
+   명세 작성 폼의 미리보기와 실제 앱이 같은 파일을 쓴다. 값은 index.html의 <style id="design-tokens">가 정한다.
+   body 클래스: layout-top | layout-side | layout-cards, header-plain | header-hero, density-compact | density-cozy | density-comfortable */
+:root {
+  --c-primary: #0F6E6A; --c-on-primary: #FFFFFF; --c-accent: #E0962F;
+  --c-bg: #FFFFFF; --c-surface: #F3F7F6; --c-text: #1B2A2B;
+  --radius: 10px; --font: "Noto Sans KR"; --space: 12px;
+  --c-muted: color-mix(in srgb, var(--c-text) 62%, var(--c-bg));
+  --c-line: color-mix(in srgb, var(--c-text) 16%, var(--c-bg));
+  --c-soft: color-mix(in srgb, var(--c-primary) 10%, var(--c-bg));
+  --c-err: #B5502F;
+}
+.density-compact { --space: 8px; }
+.density-cozy { --space: 12px; }
+.density-comfortable { --space: 16px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--c-bg); color: var(--c-text); font: 15px/1.6 var(--font), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+img { max-width: 100%; }
+
+/* header */
+.app-header { display: flex; align-items: center; gap: var(--space); padding: calc(var(--space) * 1.1) calc(var(--space) * 1.8); border-bottom: 1px solid var(--c-line); }
+.app-logo { height: 32px; width: auto; }
+.app-title { font-size: 18px; margin: 0; font-weight: 700; }
+.app-save { margin-left: auto; font-size: 12px; color: var(--c-muted); }
+.app-hero { display: none; }
+.header-hero .app-hero { display: block; padding: calc(var(--space) * 3) calc(var(--space) * 1.8); background: var(--c-primary) center / cover no-repeat; color: var(--c-on-primary); }
+.header-hero .app-hero h2 { margin: 0 0 6px; font-size: 26px; }
+.header-hero .app-hero p { margin: 0; max-width: 640px; opacity: .92; }
+.header-hero .app-hero.has-image { text-shadow: 0 1px 3px rgb(0 0 0 / .45); }
+
+/* frame */
+.app-body { max-width: 960px; margin: 0 auto; padding: calc(var(--space) * 1.6); }
+.app-steps { display: flex; flex-wrap: wrap; gap: calc(var(--space) * .6); margin-bottom: calc(var(--space) * 1.4); }
+.app-steps button { font: inherit; border: 1px solid var(--c-line); background: var(--c-bg); color: var(--c-text); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.app-steps button[aria-current="step"] { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-on-primary); }
+.app-steps button:disabled { opacity: .45; cursor: default; }
+.layout-side .app-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: calc(var(--space) * 2); max-width: 1100px; }
+.layout-side .app-steps { flex-direction: column; margin: 0; }
+.layout-side .app-steps button { border-radius: var(--radius); text-align: left; }
+.layout-cards .app-steps { justify-content: center; }
+.layout-cards .app-main { background: var(--c-bg); border: 1px solid var(--c-line); border-radius: calc(var(--radius) * 1.4); padding: calc(var(--space) * 2); box-shadow: 0 6px 24px color-mix(in srgb, var(--c-text) 8%, transparent); }
+.layout-cards { background: var(--c-surface); }
+@media (max-width: 640px) {
+  .layout-side .app-body { grid-template-columns: 1fr; }
+  .layout-side .app-steps { flex-direction: row; }
+  .app-body { padding: var(--space); }
+  .layout-cards .app-main { padding: calc(var(--space) * 1.2); }
+}
+
+/* guide */
+.app-guide { display: flex; gap: var(--space); align-items: center; background: var(--c-soft); border-radius: var(--radius); padding: var(--space) calc(var(--space) * 1.2); margin-bottom: calc(var(--space) * 1.4); }
+.app-guide p { margin: 0; }
+.app-character { width: 56px; height: 56px; object-fit: contain; flex: none; }
+
+/* fields */
+.app-fields { display: grid; gap: var(--space); }
+.app-field > span { display: block; font-size: 13px; color: var(--c-muted); margin-bottom: 4px; }
+.app-field input, .app-field textarea, .app-field select { width: 100%; font: inherit; color: var(--c-text); background: var(--c-bg); border: 1px solid var(--c-line); border-radius: calc(var(--radius) * .6); padding: calc(var(--space) * .6); }
+.app-field input:focus, .app-field textarea:focus, .app-field select:focus { outline: 2px solid color-mix(in srgb, var(--c-primary) 45%, transparent); outline-offset: 1px; }
+.app-file { border: 1.5px dashed var(--c-line); border-radius: var(--radius); padding: calc(var(--space) * 1.4); text-align: center; color: var(--c-muted); }
+
+/* actions */
+.app-actions { display: flex; flex-wrap: wrap; gap: calc(var(--space) * .6); margin: calc(var(--space) * 1.4) 0; }
+.btn { font: inherit; border: 1px solid var(--c-primary); background: var(--c-primary); color: var(--c-on-primary); border-radius: calc(var(--radius) * .6); padding: calc(var(--space) * .55) calc(var(--space) * 1.2); cursor: pointer; }
+.btn.sub { background: var(--c-bg); color: var(--c-primary); }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* results */
+.app-results { display: grid; gap: calc(var(--space) * .6); }
+.result-list .app-item { display: flex; gap: var(--space); align-items: center; border-bottom: 1px solid var(--c-line); padding: calc(var(--space) * .6) 0; }
+.result-cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.result-cards .app-item { background: var(--c-surface); border-radius: var(--radius); padding: var(--space); }
+.result-table table { width: 100%; border-collapse: collapse; }
+.result-table th { text-align: left; font-size: 13px; color: var(--c-muted); border-bottom: 2px solid var(--c-line); padding: 6px; }
+.result-table td { border-bottom: 1px solid var(--c-line); padding: 6px; }
+.result-text .app-item { background: var(--c-surface); border-radius: var(--radius); padding: var(--space) calc(var(--space) * 1.2); }
+.app-item .tag { font-size: 12px; color: var(--c-muted); white-space: nowrap; }
+.app-item .tag.ai { color: var(--c-accent); }
+.app-item strong { display: block; }
+
+/* toast */
+.app-toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--c-text); color: var(--c-bg); padding: 8px 14px; border-radius: calc(var(--radius) * .6); display: none; }
+.app-toast.err { background: var(--c-err); color: #FFFFFF; }

@@ -444,6 +444,128 @@
           }
         }
       }
+    },
+    "design": {
+      "type": "object",
+      "description": "명세 작성 폼의 디자인. 스킬이 theme.css 토큰·body 클래스·assets/ 파일로 옮긴다",
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "enum": [
+            "teal",
+            "navy",
+            "terracotta",
+            "mono"
+          ]
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "primary": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "accent": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "background": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "surface": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            }
+          }
+        },
+        "font": {
+          "enum": [
+            "Noto Sans KR",
+            "IBM Plex Sans KR"
+          ]
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "density": {
+          "enum": [
+            "compact",
+            "cozy",
+            "comfortable"
+          ]
+        },
+        "layout": {
+          "enum": [
+            "top",
+            "side",
+            "cards"
+          ]
+        },
+        "header": {
+          "enum": [
+            "plain",
+            "hero"
+          ]
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "role",
+              "filename",
+              "type",
+              "data"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "logo",
+                  "hero",
+                  "character",
+                  "illustration"
+                ]
+              },
+              "filename": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*\\.(webp|svg|png|jpg)$"
+              },
+              "type": {
+                "enum": [
+                  "webp",
+                  "svg",
+                  "png",
+                  "jpg"
+                ]
+              },
+              "size": {
+                "type": "integer",
+                "maximum": 2097152
+              },
+              "alt": {
+                "type": "string"
+              },
+              "data": {
+                "type": "string",
+                "pattern": "^data:image/"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

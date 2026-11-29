@@ -15,7 +15,7 @@
 
 ## 흐름
 
-1. 관리자가 [명세 작성 폼](spec-builder.html)에서 단계·입력·AI 동작·프롬프트 과제를 적고 `app-spec.json`을 내려받는다.
+1. 관리자가 [명세 작성 폼](spec-builder.html)에서 설계 제약 안에서 단계·입력·AI 동작·프롬프트 과제를 적고, 디자인 템플릿·색·배치·이미지를 실시간 미리보기로 맞춘 뒤 `app-spec.json`을 내려받는다.
 2. Claude Code에서 `build-workshop-app 스킬로 app-spec.json에서 앱을 만들어 줘`라고 요청한다. 스킬이 `apps/<ID>/`에 앱과 `prompts/` 템플릿을 만들고, 검사를 통과하면 `release/apps/<ID>-<버전>.zip`을 만든다. 외부 도구에서 직접 만들 때는 [안내문](vibe-coding-guide.md)을 붙여 넣는다.
 3. `python3 scripts/app_check.py <폴더 또는 zip>`으로 확인한 뒤 관리자 화면에 올린다.
 4. 서버가 같은 검사를 다시 실행하고 `prompts/`를 템플릿 라이브러리로 옮긴다. 통과하면 테스트 참가 코드로 미리보기를 열고 템플릿 사례 파일을 돌린다.

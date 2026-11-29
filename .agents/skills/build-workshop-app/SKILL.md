@@ -4,7 +4,7 @@ description: 관리자가 웹 폼(docs/apps/spec-builder.html)에서 만든 app-
 ---
 # 워크숍 앱 만들기
 
-결과물은 `apps/<앱 ID>/`의 정적 앱과 `release/apps/<앱 ID>-<버전>.zip`이다. zip은 관리자 페이지에 그대로 올린다. 시작 전에 [docs/apps/sdk.md](../../../docs/apps/sdk.md), [references/prompt-templates.md](references/prompt-templates.md), [references/app-patterns.md](references/app-patterns.md)를 읽는다.
+결과물은 `apps/<앱 ID>/`의 정적 앱과 `release/apps/<앱 ID>-<버전>.zip`이다. zip은 관리자 페이지에 그대로 올린다. 시작 전에 [docs/apps/sdk.md](../../../docs/apps/sdk.md), [references/prompt-templates.md](references/prompt-templates.md), [references/app-patterns.md](references/app-patterns.md), [references/design.md](references/design.md)를 읽는다.
 
 ## 설계 제약
 
@@ -23,7 +23,7 @@ description: 관리자가 웹 폼(docs/apps/spec-builder.html)에서 만든 app-
 0. **제약 보여 주기.** `python3 scripts/app_constraints.py --open`을 실행한다. 제약 원본을 명세 작성 폼에 반영하고 브라우저로 열어서, 관리자가 그 화면의 "0. 설계 제약"에서 범위를 보고 조정하게 한다. 명세가 있으면 `--spec <경로>`를 붙여 적용될 값을 출력하고 보고에 그대로 옮긴다.
 1. **명세 확인.** `app-spec.json` 경로를 받는다. 없으면 관리자에게 `docs/apps/spec-builder.html`로 만들어 달라고 하거나, 대화로 받은 요구를 [app-spec 형식](../../../docs/apps/app-spec.schema.json)으로 정리해 보여 주고 확인받는다. 앱 목적, 단계, 템플릿별 입력·출력이 비어 있으면 그것만 묻는다. 확정한 명세는 `apps/<ID>/app-spec.json`에 둔다. 프롬프트 과제가 들어 있으므로 `--package`가 zip에서 자동으로 뺀다.
 2. **템플릿 작성.** 명세의 템플릿마다 `apps/<ID>/prompts/<템플릿 ID>.json`(변수·출력 스키마)과 `.md`(본문)를 만든다. [prompt-templates.md](references/prompt-templates.md)의 형식·보안 규칙·최적화 점검표를 모두 적용하고, 템플릿마다 `.cases.json`에 정상·경계·악성 입력 사례를 3개 이상 쓴다. 여러 템플릿이 공유하는 규칙(문체 등)은 `prompts/_partials/`로 뺀다.
-3. **앱 작성.** [assets/app-skeleton](assets/app-skeleton)을 `apps/<ID>/`로 복사해서 시작한다. 명세의 단계·입력·동작·결과 표시·내보내기를 [app-patterns.md](references/app-patterns.md) 방식으로 구현한다. 매니페스트의 `capabilities`, `templates`, `sources`는 실제로 쓰는 것만 적는다.
+3. **앱 작성.** [assets/app-skeleton](assets/app-skeleton)을 `apps/<ID>/`로 복사해서 시작한다. 명세의 단계·입력·동작·결과 표시·내보내기를 [app-patterns.md](references/app-patterns.md) 방식으로 구현한다. 명세의 `design`은 [design.md](references/design.md)대로 토큰·body 클래스·`assets/` 파일로 옮기고, 화면은 디자인 키트 클래스로 만들어 명세 작성 폼의 미리보기와 같게 한다. 매니페스트의 `capabilities`, `templates`, `sources`는 실제로 쓰는 것만 적는다.
 4. **검사.** `python3 scripts/app_check.py apps/<ID>`를 실행한다. 오류가 0이 될 때까지 고친다. 경고는 하나씩 확인하고, 남기는 경고는 이유를 보고에 쓴다.
 매니페스트는 명세 제약에 맞춘다. `capabilities`는 허용된 것 안에서, `ai.maxTokens`는 `maxTokens` 이하, 참가자당 호출 한도가 있으면 `limits.aiCallsPerParticipant`에 적는다. 검사 스크립트가 폴더의 `app-spec.json`으로 이 제약을 함께 확인한다.
 5. **패키지.** `python3 scripts/app_check.py apps/<ID> --package release/apps/<ID>-<버전>.zip`으로 zip을 만든다. 검사를 통과해야만 만들어진다.

@@ -14,7 +14,7 @@
   header { padding: 20px 24px 8px; max-width: 1280px; margin: 0 auto; }
   h1 { margin: 0; font-size: 22px; color: var(--deep); }
   header p { margin: 4px 0 0; color: var(--grey); }
-  .wrap { max-width: 1280px; margin: 0 auto; padding: 8px 24px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 8px 24px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 24px; align-items: start; }
   @media (max-width: 960px) { .wrap { grid-template-columns: 1fr; padding: 8px 16px 40px; } }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
   h2 { font-size: 17px; margin: 0 0 4px; color: var(--deep); }
@@ -48,6 +48,19 @@
   .rules .why { display: block; color: var(--grey); font-size: 12.5px; margin-top: 2px; }
   .badge { display: inline-block; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; margin-left: 4px; color: var(--grey); }
   .multi { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+  .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .preset { text-align: left; color: var(--ink); border: 2px solid var(--line); background: var(--bg); padding: 8px 10px; }
+  .preset[aria-pressed="true"] { border-color: var(--teal); }
+  .swatch { display: flex; gap: 3px; margin-top: 6px; }
+  .swatch i { width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgb(0 0 0 / .12); }
+  input[type=color] { height: 34px; padding: 2px; }
+  .assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+  .asset { border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--bg); font-size: 12px; }
+  .asset img { width: 100%; height: 80px; object-fit: contain; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 12px 12px; border-radius: 4px; }
+  .pv-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .pv-bar button[aria-pressed="true"] { background: var(--teal); color: #fff; }
+  .pv-frame { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .pv-frame iframe { border: 0; transform-origin: 0 0; position: absolute; top: 0; left: 0; background: #fff; }
   details > summary { cursor: pointer; color: var(--teal); font-weight: 600; margin: 6px 0; }
   .lint { list-style: none; margin: 0; padding: 0; font-size: 13px; max-height: 260px; overflow: auto; }
   .lint li { padding: 4px 0 4px 22px; position: relative; border-bottom: 1px dashed var(--line); }
@@ -69,6 +82,13 @@
   <main id="form"></main>
   <aside>
     <section>
+      <h2>미리보기</h2>
+      <p class="hint">입력할 때마다 바로 바뀝니다. 결과 칸에는 예시 문장이 보입니다.</p>
+      <div class="pv-bar" id="pv-devices"></div>
+      <div class="pv-bar" id="pv-steps"></div>
+      <div class="pv-frame" id="pv-frame"><iframe id="preview-frame" sandbox="" title="앱 미리보기"></iframe></div>
+    </section>
+    <section>
       <h2>점검</h2>
       <p class="hint">오류가 없어야 내려받을 수 있습니다.</p>
       <ul class="lint" id="lint"></ul>
@@ -89,7 +109,7 @@
 <!-- constraints:start -->
 <script type="application/json" id="moco-constraints">
 {
- "version": "1",
+ "version": "2",
  "fixed": [
   {
    "id": "no-pii",
@@ -204,6 +224,26 @@
    "why": "공급망 변조와 외부 추적 차단",
    "enforcedBy": [
     "app_check"
+   ]
+  },
+  {
+   "id": "assets",
+   "category": "디자인",
+   "rule": "이미지는 png·jpg·webp·svg, 1개 2MB 이하. 사진은 등록할 때 다시 저장해 촬영 위치 같은 메타데이터를 지운다. SVG는 스크립트·이벤트 속성·외부 참조를 넣지 않는다. 참가자·실존 인물 사진은 동의 없이 올리지 않는다.",
+   "why": "이미지로 스크립트를 실행하거나 위치 정보가 새는 것을 막음",
+   "enforcedBy": [
+    "form",
+    "app_check"
+   ]
+  },
+  {
+   "id": "design-kit",
+   "category": "디자인",
+   "rule": "화면은 디자인 키트(theme.css)의 클래스와 색 토큰으로 만든다. 글자와 배경의 대비는 4.5:1 이상이다.",
+   "why": "미리보기와 실제 앱이 같게 보이고, 읽기 어려운 색 조합을 막음",
+   "enforcedBy": [
+    "form",
+    "skill"
    ]
   },
   {
@@ -329,12 +369,112 @@
 }
 </script>
 <!-- constraints:end -->
+<!-- theme:start -->
+<script type="text/plain" id="moco-theme-css">
+/* moco 워크숍 앱 디자인 키트 v1
+   명세 작성 폼의 미리보기와 실제 앱이 같은 파일을 쓴다. 값은 index.html의 <style id="design-tokens">가 정한다.
+   body 클래스: layout-top | layout-side | layout-cards, header-plain | header-hero, density-compact | density-cozy | density-comfortable */
+:root {
+  --c-primary: #0F6E6A; --c-on-primary: #FFFFFF; --c-accent: #E0962F;
+  --c-bg: #FFFFFF; --c-surface: #F3F7F6; --c-text: #1B2A2B;
+  --radius: 10px; --font: "Noto Sans KR"; --space: 12px;
+  --c-muted: color-mix(in srgb, var(--c-text) 62%, var(--c-bg));
+  --c-line: color-mix(in srgb, var(--c-text) 16%, var(--c-bg));
+  --c-soft: color-mix(in srgb, var(--c-primary) 10%, var(--c-bg));
+  --c-err: #B5502F;
+}
+.density-compact { --space: 8px; }
+.density-cozy { --space: 12px; }
+.density-comfortable { --space: 16px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--c-bg); color: var(--c-text); font: 15px/1.6 var(--font), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+img { max-width: 100%; }
+
+/* header */
+.app-header { display: flex; align-items: center; gap: var(--space); padding: calc(var(--space) * 1.1) calc(var(--space) * 1.8); border-bottom: 1px solid var(--c-line); }
+.app-logo { height: 32px; width: auto; }
+.app-title { font-size: 18px; margin: 0; font-weight: 700; }
+.app-save { margin-left: auto; font-size: 12px; color: var(--c-muted); }
+.app-hero { display: none; }
+.header-hero .app-hero { display: block; padding: calc(var(--space) * 3) calc(var(--space) * 1.8); background: var(--c-primary) center / cover no-repeat; color: var(--c-on-primary); }
+.header-hero .app-hero h2 { margin: 0 0 6px; font-size: 26px; }
+.header-hero .app-hero p { margin: 0; max-width: 640px; opacity: .92; }
+.header-hero .app-hero.has-image { text-shadow: 0 1px 3px rgb(0 0 0 / .45); }
+
+/* frame */
+.app-body { max-width: 960px; margin: 0 auto; padding: calc(var(--space) * 1.6); }
+.app-steps { display: flex; flex-wrap: wrap; gap: calc(var(--space) * .6); margin-bottom: calc(var(--space) * 1.4); }
+.app-steps button { font: inherit; border: 1px solid var(--c-line); background: var(--c-bg); color: var(--c-text); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.app-steps button[aria-current="step"] { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-on-primary); }
+.app-steps button:disabled { opacity: .45; cursor: default; }
+.layout-side .app-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: calc(var(--space) * 2); max-width: 1100px; }
+.layout-side .app-steps { flex-direction: column; margin: 0; }
+.layout-side .app-steps button { border-radius: var(--radius); text-align: left; }
+.layout-cards .app-steps { justify-content: center; }
+.layout-cards .app-main { background: var(--c-bg); border: 1px solid var(--c-line); border-radius: calc(var(--radius) * 1.4); padding: calc(var(--space) * 2); box-shadow: 0 6px 24px color-mix(in srgb, var(--c-text) 8%, transparent); }
+.layout-cards { background: var(--c-surface); }
+@media (max-width: 640px) {
+  .layout-side .app-body { grid-template-columns: 1fr; }
+  .layout-side .app-steps { flex-direction: row; }
+  .app-body { padding: var(--space); }
+  .layout-cards .app-main { padding: calc(var(--space) * 1.2); }
+}
+
+/* guide */
+.app-guide { display: flex; gap: var(--space); align-items: center; background: var(--c-soft); border-radius: var(--radius); padding: var(--space) calc(var(--space) * 1.2); margin-bottom: calc(var(--space) * 1.4); }
+.app-guide p { margin: 0; }
+.app-character { width: 56px; height: 56px; object-fit: contain; flex: none; }
+
+/* fields */
+.app-fields { display: grid; gap: var(--space); }
+.app-field > span { display: block; font-size: 13px; color: var(--c-muted); margin-bottom: 4px; }
+.app-field input, .app-field textarea, .app-field select { width: 100%; font: inherit; color: var(--c-text); background: var(--c-bg); border: 1px solid var(--c-line); border-radius: calc(var(--radius) * .6); padding: calc(var(--space) * .6); }
+.app-field input:focus, .app-field textarea:focus, .app-field select:focus { outline: 2px solid color-mix(in srgb, var(--c-primary) 45%, transparent); outline-offset: 1px; }
+.app-file { border: 1.5px dashed var(--c-line); border-radius: var(--radius); padding: calc(var(--space) * 1.4); text-align: center; color: var(--c-muted); }
+
+/* actions */
+.app-actions { display: flex; flex-wrap: wrap; gap: calc(var(--space) * .6); margin: calc(var(--space) * 1.4) 0; }
+.btn { font: inherit; border: 1px solid var(--c-primary); background: var(--c-primary); color: var(--c-on-primary); border-radius: calc(var(--radius) * .6); padding: calc(var(--space) * .55) calc(var(--space) * 1.2); cursor: pointer; }
+.btn.sub { background: var(--c-bg); color: var(--c-primary); }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* results */
+.app-results { display: grid; gap: calc(var(--space) * .6); }
+.result-list .app-item { display: flex; gap: var(--space); align-items: center; border-bottom: 1px solid var(--c-line); padding: calc(var(--space) * .6) 0; }
+.result-cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.result-cards .app-item { background: var(--c-surface); border-radius: var(--radius); padding: var(--space); }
+.result-table table { width: 100%; border-collapse: collapse; }
+.result-table th { text-align: left; font-size: 13px; color: var(--c-muted); border-bottom: 2px solid var(--c-line); padding: 6px; }
+.result-table td { border-bottom: 1px solid var(--c-line); padding: 6px; }
+.result-text .app-item { background: var(--c-surface); border-radius: var(--radius); padding: var(--space) calc(var(--space) * 1.2); }
+.app-item .tag { font-size: 12px; color: var(--c-muted); white-space: nowrap; }
+.app-item .tag.ai { color: var(--c-accent); }
+.app-item strong { display: block; }
+
+/* toast */
+.app-toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--c-text); color: var(--c-bg); padding: 8px 14px; border-radius: calc(var(--radius) * .6); display: none; }
+.app-toast.err { background: var(--c-err); color: #FFFFFF; }
+</script>
+<!-- theme:end -->
 <script>
 'use strict';
 const C = JSON.parse(document.getElementById('moco-constraints').textContent || '{}');
 const ADJ = C.adjustable || {};
 const defaults = () => Object.fromEntries(Object.entries(ADJ).map(([k, v]) => [k, structuredClone(v.default)]));
 const WHO = { form: '폼', app_check: '검사', server: '서버', skill: '스킬' };
+const THEME_CSS = document.getElementById('moco-theme-css').textContent;
+const DESIGNS = {
+  teal: { label: '청록 기본', tokens: { primary: '#0F6E6A', accent: '#E0962F', background: '#FFFFFF', surface: '#F3F7F6', text: '#1B2A2B' }, font: 'Noto Sans KR', radius: 10, density: 'cozy', layout: 'top', header: 'plain' },
+  navy: { label: '네이비 워크숍', tokens: { primary: '#2F3C7E', accent: '#F96167', background: '#FFFFFF', surface: '#F4F5FA', text: '#1E2240' }, font: 'IBM Plex Sans KR', radius: 6, density: 'cozy', layout: 'side', header: 'hero' },
+  terracotta: { label: '테라코타 카드', tokens: { primary: '#A2442F', accent: '#5E8C7A', background: '#FFFFFF', surface: '#F6F1EE', text: '#2B2321' }, font: 'Noto Sans KR', radius: 14, density: 'comfortable', layout: 'cards', header: 'hero' },
+  mono: { label: '모노 미니멀', tokens: { primary: '#212121', accent: '#0F6E6A', background: '#FFFFFF', surface: '#F2F2F2', text: '#212121' }, font: 'IBM Plex Sans KR', radius: 2, density: 'compact', layout: 'top', header: 'plain' },
+};
+const FONTS = ['Noto Sans KR', 'IBM Plex Sans KR'];
+const ROLES = { logo: '로고 (머리글)', hero: '대표 이미지 (상단 배너)', character: '캐릭터 (안내 문장 옆)', illustration: '삽화 (화면 안)' };
+const MAX_ASSET = 2 * 1024 * 1024;
+function newDesign(key) { const d = structuredClone(DESIGNS[key]); delete d.label; return { template: key, ...d, assets: [] }; }
+let storageFull = false;
 const KEY = 'moco-app-spec-draft';
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'multiselect', 'list', 'file'];
 const VAR_TYPES = ['string', 'number', 'boolean', 'enum', 'list'];
@@ -344,13 +484,14 @@ const PII = /^(이름|성명|성함|실명|연락처|전화|전화번호|휴대�
 const blank = () => ({
   id: '', name: '', version: '1', purpose: '', users: '',
   steps: [{ id: 'step1', title: '', guide: '', fields: [], actions: [] }],
-  templates: [], sources: [], exports: [], notes: '', constraints: defaults(),
+  templates: [], sources: [], exports: [], notes: '', constraints: defaults(), design: newDesign('teal'),
 });
 let S = load() || blank();
 S.constraints = { ...defaults(), ...(S.constraints || {}) };
+S.design = { ...newDesign('teal'), ...(S.design || {}) };
 
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && Array.isArray(v.steps) ? v : null; } catch { return null; } }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); storageFull = false; } catch { storageFull = true; } }
 
 /* ---------- path helpers: data-path="steps.0.title" ---------- */
 function get(path) { return path.split('.').reduce((o, k) => o?.[k], S); }
@@ -391,7 +532,7 @@ function add(path, text) { return h('button', { type: 'button', text, data: { ac
 /* ---------- render ---------- */
 function render() {
   const form = document.getElementById('form');
-  form.replaceChildren(constraintsSection(), basics(), steps(), templates(), exportsSection());
+  form.replaceChildren(constraintsSection(), basics(), designSection(), steps(), templates(), exportsSection());
   update();
 }
 function constraintsSection() {
@@ -432,10 +573,133 @@ function basics() {
     field('참조할 소스 ID (쉼표로 구분)', 'sources', { kind: 'csv', ph: 'psi-bars-rules, competency-pool' }),
     field('그 밖의 요청 (화면, 문구, 디자인)', 'notes', { type: 'textarea', rows: 2 }));
 }
+function designSection() {
+  const d = S.design;
+  const presets = h('div', { class: 'presets' }, ...Object.entries(DESIGNS).map(([key, x]) => {
+    const b = h('button', { type: 'button', class: 'preset', 'aria-pressed': String(d.template === key), data: { act: 'preset', key } },
+      h('strong', { text: x.label }), h('div', { class: 'swatch' }, ...Object.values(x.tokens).map(c => { const i = h('i'); i.style.background = c; return i; })));
+    return b;
+  }));
+  const color = (label, key) => h('label', {}, label, h('input', { type: 'color', value: d.tokens[key], data: { path: `design.tokens.${key}`, kind: 'color' } }));
+  const pick = (label, path, options, labels) => field(label, path, { type: 'select', options, labels });
+  const assets = h('div', { class: 'assets' }, ...d.assets.map((a, i) => h('div', { class: 'asset' },
+    h('img', { src: a.data, alt: a.alt || '' }),
+    h('div', { text: `${ROLES[a.role] || a.role} · ${Math.round(a.size / 1024)}KB` }),
+    field('대체 텍스트', `design.assets.${i}.alt`, { ph: '이미지 설명' }),
+    del('design.assets', i))));
+  return h('section', {},
+    h('h2', { text: '2. 디자인' }),
+    h('p', { class: 'hint', text: '디자인 템플릿을 고른 뒤 색·글꼴·배치를 바꾸고 이미지를 등록합니다. 오른쪽 미리보기에 바로 반영되고, 만들어지는 앱도 같은 디자인 키트를 씁니다.' }),
+    presets,
+    h('div', { class: 'grid' },
+      color('주 색 (버튼·선택)', 'primary'), color('강조 색', 'accent'), color('배경', 'background'), color('면 색 (카드·안내)', 'surface'), color('글자 색', 'text')),
+    h('div', { class: 'grid', style: 'margin-top:10px' },
+      pick('글꼴', 'design.font', FONTS),
+      field('모서리 둥글기 (0~24)', 'design.radius', { type: 'number', kind: 'int' }),
+      pick('간격', 'design.density', ['compact', 'cozy', 'comfortable'], { compact: '좁게', cozy: '보통', comfortable: '넓게' }),
+      pick('단계 배치', 'design.layout', ['top', 'side', 'cards'], { top: '위쪽 단계 표시', side: '왼쪽 단계 목록', cards: '가운데 카드' }),
+      pick('머리글', 'design.header', ['plain', 'hero'], { plain: '기본 (로고·제목)', hero: '대표 이미지 배너' })),
+    h('h2', { text: '이미지 등록', style: 'font-size:15px;margin-top:14px' }),
+    h('p', { class: 'hint', text: 'png·jpg·webp·svg, 1개 2MB 이하. 사진은 등록할 때 다시 저장해 촬영 위치 같은 메타데이터를 지웁니다. 참가자나 실존 인물 사진은 동의 없이 올리지 않습니다.' }),
+    h('div', { class: 'bar' },
+      h('label', {}, '용도', h('select', { id: 'asset-role' }, ...Object.entries(ROLES).map(([k, v]) => h('option', { value: k, text: v })))),
+      h('label', {}, '파일', h('input', { type: 'file', id: 'asset-file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml' }))),
+    h('p', { class: 'hint', id: 'asset-msg' }),
+    assets);
+}
+
+/* ---------- live preview (sandboxed, no scripts) ---------- */
+const DEVICES = { desktop: ['데스크톱', 1024], tablet: ['태블릿', 768], mobile: ['모바일', 375] };
+let pv = { device: 'desktop', step: 0 }, pvTimer;
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function lum(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0); }
+function contrast(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }
+const onColor = c => contrast(c, '#FFFFFF') >= contrast(c, '#111111') ? '#FFFFFF' : '#111111';
+function asset(role) { return S.design.assets.find(a => a.role === role); }
+function sample(t, action) {
+  const o = t?.output || {}; const fields = o.fields?.length ? o.fields : [{ name: 'text', desc: '결과' }];
+  const n = Math.min(Math.max(o.min || 3, 1), 4);
+  return Array.from({ length: action.result === 'text' ? 1 : n }, (_, k) => Object.fromEntries(fields.map((f, j) =>
+    [f.name, j === 0 && t?.examples?.[k] ? t.examples[k] : f.type === 'enum' && f.values?.length ? f.values[k % f.values.length] : `${f.desc || f.name} 예시 ${k + 1}`])));
+}
+function previewHtml() {
+  const d = S.design, tk = d.tokens, st = S.steps[pv.step] || S.steps[0];
+  const tokens = `:root{--c-primary:${tk.primary};--c-on-primary:${onColor(tk.primary)};--c-accent:${tk.accent};--c-bg:${tk.background};--c-surface:${tk.surface};--c-text:${tk.text};--radius:${Number(d.radius) || 0}px;--font:"${d.font}";}`;
+  const logo = asset('logo'), hero = asset('hero'), ch = asset('character'), ill = asset('illustration');
+  const fieldHtml = f => {
+    const label = `<span>${esc(f.label || f.id)}${f.required ? ' *' : ''}</span>`;
+    if (f.type === 'textarea') return `<label class="app-field">${label}<textarea rows="3"></textarea></label>`;
+    if (f.type === 'select') return `<label class="app-field">${label}<select>${(f.options || []).map(o => `<option>${esc(o)}</option>`).join('')}</select></label>`;
+    if (f.type === 'multiselect') return `<div class="app-field">${label}${(f.options || []).map(o => `<label><input type="checkbox"> ${esc(o)}</label> `).join('')}</div>`;
+    if (f.type === 'file') return `<div class="app-field">${label}<div class="app-file">파일을 끌어 놓거나 눌러서 고르세요</div></div>`;
+    if (f.type === 'list') return `<label class="app-field">${label}<input placeholder="한 줄 입력 후 추가"></label>`;
+    return `<label class="app-field">${label}<input type="${f.type === 'number' ? 'number' : 'text'}"></label>`;
+  };
+  const results = (st?.actions || []).map(a => {
+    const t = S.templates.find(x => x.id === a.template); const items = sample(t, a); const keys = Object.keys(items[0] || {});
+    const tag = a.editable ? '<span class="tag ai">AI · 고칠 수 있음</span>' : '<span class="tag ai">AI</span>';
+    if (a.result === 'table') return `<section class="app-results result-table"><table><tr>${keys.map(k => `<th>${esc(k)}</th>`).join('')}</tr>${items.map(r => `<tr>${keys.map(k => `<td>${esc(r[k])}</td>`).join('')}</tr>`).join('')}</table></section>`;
+    if (a.result === 'cards') return `<section class="app-results result-cards">${items.map(r => `<div class="app-item"><strong>${esc(r[keys[0]])}</strong>${keys.slice(1).map(k => `<div class="tag">${esc(r[k])}</div>`).join('')}${tag}</div>`).join('')}</section>`;
+    if (a.result === 'text') return `<section class="app-results result-text"><div class="app-item">${esc(items[0]?.[keys[0]])}</div></section>`;
+    return `<section class="app-results result-list">${items.map(r => `<div class="app-item"><span style="flex:1">${esc(r[keys[0]])}</span>${tag}</div>`).join('')}</section>`;
+  }).join('');
+  const buttons = (st?.actions || []).flatMap((a, i) => [`<button class="btn${i ? ' sub' : ''}">${esc(a.label || '실행')}</button>`, a.addMore ? '<button class="btn sub">더 추천받기</button>' : '']).join('');
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<style>${THEME_CSS}</style><style id="design-tokens">${tokens}</style></head>
+<body class="layout-${esc(d.layout)} header-${esc(d.header)} density-${esc(d.density)}">
+<header class="app-header">${logo ? `<img class="app-logo" src="${logo.data}" alt="${esc(logo.alt)}">` : ''}<h1 class="app-title">${esc(S.name || '앱 이름')}</h1><span class="app-save">저장됨</span></header>
+<div class="app-hero${hero ? ' has-image' : ''}"${hero ? ` style="background-image:url('${hero.data}')"` : ''}><h2>${esc(S.name || '앱 이름')}</h2><p>${esc(S.purpose || '앱의 목적이 여기에 보입니다.')}</p></div>
+<div class="app-body"><nav class="app-steps">${S.steps.map((x, i) => `<button${i === pv.step ? ' aria-current="step"' : ''}>${i + 1}. ${esc(x.title || x.id)}</button>`).join('')}</nav>
+<main class="app-main"><div class="app-guide">${ch ? `<img class="app-character" src="${ch.data}" alt="${esc(ch.alt)}">` : ''}<p>${esc(st?.guide || '단계 안내 문장이 여기에 보입니다.')}</p></div>
+${ill ? `<p><img src="${ill.data}" alt="${esc(ill.alt)}" style="max-height:160px"></p>` : ''}
+<form class="app-fields">${(st?.fields || []).map(fieldHtml).join('')}</form>
+<div class="app-actions">${buttons}</div>${results}</main></div></body></html>`;
+}
+function renderPreview() {
+  const dev = document.getElementById('pv-devices'), stp = document.getElementById('pv-steps');
+  dev.replaceChildren(...Object.entries(DEVICES).map(([k, [label]]) => h('button', { type: 'button', text: label, 'aria-pressed': String(pv.device === k), data: { act: 'pv-device', key: k } })));
+  if (pv.step >= S.steps.length) pv.step = 0;
+  stp.replaceChildren(...S.steps.map((x, i) => h('button', { type: 'button', text: `${i + 1}. ${x.title || x.id}`, 'aria-pressed': String(pv.step === i), data: { act: 'pv-step', key: i } })));
+  const frame = document.getElementById('pv-frame'), iframe = document.getElementById('preview-frame');
+  const w = DEVICES[pv.device][1], scale = Math.min(1, frame.clientWidth / w), hgt = 760;
+  Object.assign(iframe.style, { width: `${w}px`, height: `${hgt}px`, transform: `scale(${scale})`, left: `${Math.max(0, (frame.clientWidth - w * scale) / 2)}px` });
+  frame.style.height = `${Math.round(hgt * scale)}px`;
+  iframe.srcdoc = previewHtml();
+}
+function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 120); }
+window.addEventListener('resize', schedulePreview);
+
+async function addAsset(file) {
+  const msg = document.getElementById('asset-msg'), role = document.getElementById('asset-role').value;
+  const say = t => { msg.textContent = t; };
+  if (!['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'].includes(file.type)) return say('png·jpg·webp·svg만 등록할 수 있습니다.');
+  if (file.size > 8 * 1024 * 1024) return say('원본이 8MB를 넘습니다. 크기를 줄여 주세요.');
+  let data, size, type;
+  if (file.type === 'image/svg+xml') {
+    const text = await file.text();
+    if (/<script|\son\w+\s*=|javascript:|<foreignObject|<iframe|<embed|(?:xlink:)?href\s*=\s*["']\s*(?:https?:|\/\/)|@import|url\(\s*["']?\s*(?:https?:|\/\/)/i.test(text)) return say('SVG에 스크립트·이벤트·외부 참조가 있어 등록할 수 없습니다 [assets].');
+    size = new Blob([text]).size; type = 'svg';
+    data = 'data:image/svg+xml;base64,' + btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+  } else {
+    const bmp = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.88));
+    size = blob.size; type = 'webp';
+    data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+  }
+  if (size > MAX_ASSET) return say('다시 저장한 뒤에도 2MB를 넘습니다. 더 작은 이미지를 써 주세요.');
+  const n = S.design.assets.filter(a => a.role === role).length + 1;
+  S.design.assets.push({ id: `${role}-${n}`, role, filename: `${role}-${n}.${type}`, type, size, alt: '', data });
+  say(`${ROLES[role]} 등록됨 (${Math.round(size / 1024)}KB${type === 'webp' ? ', 메타데이터 제거' : ''})`);
+  render();
+}
+document.addEventListener('change', ev => { if (ev.target.id === 'asset-file' && ev.target.files[0]) { addAsset(ev.target.files[0]).catch(() => { document.getElementById('asset-msg').textContent = '이미지를 읽지 못했습니다.'; }); ev.target.value = ''; } });
+
 function steps() {
   const tids = S.templates.map(t => t.id).filter(Boolean);
   return h('section', {},
-    h('h2', { text: '2. 화면 단계' }),
+    h('h2', { text: '3. 화면 단계' }),
     h('p', { class: 'hint', text: '참가자가 거치는 순서대로 단계를 만들고, 단계마다 입력란과 AI 버튼을 적습니다. 이름·연락처 같은 개인정보 입력란은 만들 수 없습니다.' }),
     ...S.steps.map((st, i) => h('div', { class: 'item' },
       h('div', { class: 'item-head' }, h('strong', { text: `단계 ${i + 1}` }), del('steps', i)),
@@ -466,7 +730,7 @@ function steps() {
 }
 function templates() {
   return h('section', {},
-    h('h2', { text: '3. 프롬프트 과제' }),
+    h('h2', { text: '4. 프롬프트 과제' }),
     h('p', { class: 'hint', text: 'AI에게 시킬 일을 적습니다. 태그·변수 문법과 보안 처리는 스킬이 만들고, 이 내용은 서버에만 저장되어 브라우저에 내려가지 않습니다. 첫 줄에 무엇을 몇 개 만드는지, 다음 줄부터 판단 순서와 규칙을 적습니다.' }),
     ...S.templates.map((t, i) => h('div', { class: 'item' },
       h('div', { class: 'item-head' }, h('strong', { text: `과제 ${i + 1}` }), del('templates', i)),
@@ -507,7 +771,7 @@ function templates() {
 }
 function exportsSection() {
   return h('section', {},
-    h('h2', { text: '4. 내려받기' }),
+    h('h2', { text: '5. 내려받기' }),
     h('p', { class: 'hint', text: '결과를 엑셀이나 CSV로 내려받게 하려면 파일과 시트를 적습니다.' }),
     ...S.exports.map((x, i) => h('div', { class: 'item' },
       h('div', { class: 'item-head' }, h('strong', { text: `파일 ${i + 1}` }), del('exports', i)),
@@ -540,6 +804,18 @@ function lint() {
   if (S.exports.length && !caps.has('downloads')) e('[capabilities] 내려받기가 있으면 기능에 downloads를 켜세요');
   S.exports.forEach(x => { if (!(K.exports || []).includes(x.type)) e(`[exports] ${x.type} 내려받기는 허용되지 않음`); });
   if (K.freeform) w('[freeform] 자유 프롬프트를 켰습니다 — 관리자 승인이 필요하고, 참가자가 지시문을 직접 씁니다');
+  const dz = S.design, tk = dz.tokens;
+  if (contrast(tk.text, tk.background) < 4.5) e(`[design] 글자 색과 배경의 대비 ${contrast(tk.text, tk.background).toFixed(1)}:1 — 4.5:1 이상 필요`);
+  if (contrast(tk.text, tk.surface) < 4.5) w(`[design] 글자 색과 면 색의 대비가 낮음 (${contrast(tk.text, tk.surface).toFixed(1)}:1)`);
+  if (contrast(tk.primary, onColor(tk.primary)) < 4.5) w(`[design] 주 색 버튼의 글자 대비가 낮음 (${contrast(tk.primary, onColor(tk.primary)).toFixed(1)}:1) — 더 진하거나 밝은 색을 고르세요`);
+  if (contrast(tk.primary, tk.background) < 3) w('[design] 주 색이 배경과 비슷해 선택된 단계가 잘 안 보임');
+  if (!(dz.radius >= 0 && dz.radius <= 24)) e('[design] 모서리 둥글기는 0~24');
+  dz.assets.forEach(a => {
+    if (a.size > MAX_ASSET) e(`[assets] ${a.filename}: 2MB 초과`);
+    if (!a.alt?.trim() && a.role !== 'hero') w(`[assets] ${a.filename}: 대체 텍스트를 적으면 화면 낭독기 사용자도 알 수 있습니다`);
+  });
+  if (dz.header === 'hero' && !asset('hero')) w('[design] 대표 이미지 배너를 골랐지만 대표 이미지가 없음 — 주 색 배경으로 보입니다');
+  if (storageFull) w('브라우저 임시 저장 한도를 넘어 작업 내용이 자동 저장되지 않음 — app-spec.json을 내려받아 보관하세요');
   if (!S.steps.length) e('단계가 하나 이상 필요');
   S.steps.forEach((st, i) => {
     const at = `단계 ${i + 1}`;
@@ -613,6 +889,7 @@ function update() {
   ul.replaceChildren(...(issues.length ? issues.map(([k, t]) => h('li', { class: k, text: t })) : [h('li', { class: 'ok', text: '오류 없음' })]));
   document.getElementById('preview').textContent = JSON.stringify(spec(), null, 2);
   document.querySelector('[data-act=download]').disabled = issues.some(([k]) => k === 'e');
+  schedulePreview();
   save();
 }
 
@@ -624,6 +901,7 @@ document.addEventListener('input', ev => {
   if (kind === 'int') v = el.value === '' ? undefined : Math.max(0, parseInt(el.value, 10) || 0);
   if (kind === 'csv') v = el.value.split(',').map(x => x.trim()).filter(Boolean);
   if (kind === 'lines') v = el.value.split('\n').map(x => x.trim()).filter(Boolean);
+  if (kind === 'color') v = el.value.toUpperCase();
   if (kind === 'multi') { const cur = new Set(get(path) || []); el.checked ? cur.add(el.dataset.opt) : cur.delete(el.dataset.opt); v = [...cur]; }
   set(path, v);
   if (/\.type$/.test(path) && path.includes('inputs')) render(); else update();
@@ -649,13 +927,16 @@ document.addEventListener('click', ev => {
   else if (act === 'copy') navigator.clipboard?.writeText(JSON.stringify(spec(), null, 2)).then(() => { b.textContent = '복사됨'; setTimeout(() => b.textContent = '복사', 1500); });
   else if (act === 'load-pick') document.getElementById('load').click();
   else if (act === 'reset') { S = blank(); render(); }
+  else if (act === 'preset') { const keep = S.design.assets; S.design = { ...newDesign(b.dataset.key), assets: keep }; render(); }
+  else if (act === 'pv-device') { pv.device = b.dataset.key; renderPreview(); }
+  else if (act === 'pv-step') { pv.step = Number(b.dataset.key); renderPreview(); }
 });
 document.getElementById('load').addEventListener('change', async ev => {
   const file = ev.target.files[0]; if (!file) return;
   try {
     const v = JSON.parse(await file.text());
     const base = blank();
-    S = { ...base, ...v, constraints: { ...defaults(), ...(v.constraints || {}) },
+    S = { ...base, ...v, constraints: { ...defaults(), ...(v.constraints || {}) }, design: { ...newDesign('teal'), ...(v.design || {}), assets: v.design?.assets || [] },
       steps: (v.steps || []).map(st => ({ fields: [], actions: [], guide: '', ...st })),
       templates: (v.templates || []).map(t => ({ rules: [], inputs: [], examples: [], style: 'ham', ...t, output: { fields: [], ...(t.output || {}) } })),
       sources: v.sources || [], exports: (v.exports || []).map(x => ({ sheets: [{ name: '', from: '', columns: [] }], ...x })) };

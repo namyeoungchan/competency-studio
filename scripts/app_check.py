@@ -42,6 +42,10 @@ PII_VALUES = [
     (re.compile(r"\b01[016789]-?\d{3,4}-?\d{4}\b"), "휴대전화 번호"),
     (re.compile(r"(?<![\w/])[\w.+-]+@[A-Za-z][\w-]*(\.[A-Za-z][\w-]*)*\.[A-Za-z]{2,}\b"), "이메일 주소"),
 ]
+MAX_ASSET = 2 * 1024 * 1024
+MAGIC = {".png": (b"\x89PNG\r\n\x1a\n",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",), ".gif": (b"GIF87a", b"GIF89a"),
+         ".ico": (b"\x00\x00\x01\x00",), ".woff": (b"wOFF",), ".woff2": (b"wOF2",), ".ttf": (b"\x00\x01\x00\x00", b"true"), ".otf": (b"OTTO",)}
+SVG_UNSAFE = re.compile(r"""(?i)<script|\son\w+\s*=|javascript:|<foreignObject|<iframe|<embed|<object|(?:xlink:)?href\s*=\s*["']\s*(?:https?:|//)|@import|url\(\s*["']?\s*(?:https?:|//)""")
 SDK_CALL = re.compile(r"\bmoco\.(ai|sources|db|forms|downloads)\b")
 TEMPLATE_LITERAL = re.compile(r"`(?:[^`\\]|\\.)*`", re.S)
 PROMPT_MARK = re.compile(r"<[가-힣][가-힣A-Za-z0-9 ·]{0,20}>|출력 형식|반드시 JSON")
@@ -348,7 +352,16 @@ def check(target):
             errors.append(f"{rel}: 허용하지 않는 파일 형식 {ext or '(확장자 없음)'}")
             continue
         if ext not in TEXT_EXT:
+            if len(data) > MAX_ASSET:
+                errors.append(f"{rel}: {len(data) // 1024}KB — 이미지·글꼴은 1개 2MB 이하 [assets]")
+            if ext == ".webp" and not (data[:4] == b"RIFF" and data[8:12] == b"WEBP") or ext in MAGIC and not data.startswith(MAGIC[ext]):
+                errors.append(f"{rel}: 확장자와 실제 파일 형식이 다름 [assets]")
             continue
+        if ext == ".svg":
+            if len(data) > MAX_ASSET:
+                errors.append(f"{rel}: {len(data) // 1024}KB — SVG는 2MB 이하 [assets]")
+            if hit := SVG_UNSAFE.search(data.decode("utf-8", errors="replace")):
+                errors.append(f"{rel}: SVG에 스크립트·이벤트·외부 참조 {hit[0].strip()!r} — 그림 요소만 남김 [assets]")
         text = data.decode("utf-8", errors="replace")
         in_prompts = rel.startswith("prompts/")
         for rx, label in SECRETS:
