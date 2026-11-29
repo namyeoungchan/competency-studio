@@ -5,6 +5,7 @@
 - 백엔드는 기능 단위로 패키징한다. 예를 들어 assessment 아래에 api, application, domain, infrastructure를 필요한 만큼 둔다. Controller는 요청 검증과 HTTP 변환을 맡고 트랜잭션은 서비스 경계에서 연다. 엔티티를 응답에 직접 노출하지 않는다.
 - 프런트는 src/features/assessment처럼 기능을 묶는다. 컴포넌트는 PascalCase, 훅은 use 접두어, API 모듈은 기능 폴더의 api에 둔다. TypeScript strict와 ESLint 경고 0을 기본으로 한다.
 - 멱등성이 필요한 외부 연계는 재시도와 중복 입력을 테스트한다. 테넌트 경계를 건드리는 변경은 다른 고객 데이터 접근이 차단되는지 검증한다.
+- 개인정보·비밀값·외부 AI 전송·사용량 집계를 건드리는 변경은 docs/security/data-protection.md의 저장·마스킹·복호화 기준을 따른다. 참가자 개인정보는 수집하지 않고, 외부 AI 호출은 마스킹을 거친 텍스트만 보낸다.
 - 작업 브랜치는 feat/이슈-요약 또는 fix/이슈-요약을 사용한다. PR 제목은 feat(scope): 요약 형식을 권장한다. squash merge 후 main에서 릴리스 태그를 만든다.
 - 새 프레임워크, 패키지 매니저, 모듈 경계 변경은 PR에 이유·대안·전환비용을 기록한다. 승인된 기준 변경은 설정, CI와 이 파일에 함께 반영한다.
 
