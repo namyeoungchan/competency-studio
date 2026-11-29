@@ -1,0 +1,9 @@
+{
+  "id": "sample-poll",
+  "name": "역량 우선순위 투표",
+  "version": "1",
+  "entry": "index.html",
+  "sdk": "1",
+  "capabilities": ["forms", "ai"],
+  "ai": { "format": "text", "maxTokens": 600 }
+}

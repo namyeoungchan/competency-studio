@@ -10,3 +10,7 @@
 __pycache__/
 *.pyc
 .venv*/
+
+# 고객 자료가 포함된 워크숍 앱 원본 (역량 Pool 등). 저장소에 올리지 않음
+/examples/psi-skill-workshop-main/
+/examples/psi-skill-workshop-main.zip

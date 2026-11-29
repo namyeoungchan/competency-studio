@@ -49,12 +49,13 @@
 
 ## 워크숍 앱 (관리자 업로드)
 
-관리자가 외부 도구로 만든 설문·투표·AI 실습 화면을 워크숍마다 올린다. 앱은 정적 파일만 허용하고, 데이터 저장과 AI 호출은 플랫폼 SDK를 거친다. 그래서 마스킹·참가자별 과금·워크숍 간 격리가 모든 앱에 같은 방식으로 적용된다.
+관리자가 외부 도구로 만든 설문·투표·AI 실습 화면을 워크숍마다 올린다. SDK·매니페스트·안내문·검사 스크립트는 [docs/apps](../apps/README.md)에 있다. 앱은 정적 파일만 허용하고, 데이터 저장과 AI 호출은 플랫폼 SDK를 거친다. 그래서 마스킹·참가자별 과금·워크숍 간 격리가 모든 앱에 같은 방식으로 적용된다.
 
 ### 실행 격리
 
 - 앱은 플랫폼과 다른 출처(`apps.<도메인>/w/<워크숍>/<앱>/<버전>/`)에서 `sandbox="allow-scripts allow-forms"` iframe으로 띄운다. `allow-same-origin`을 주지 않으므로 앱은 플랫폼 쿠키·저장소에 접근하지 못한다.
-- 앱 응답에는 CSP `default-src 'self'; script-src 'self' <허용 CDN>; connect-src 'none'; img-src 'self' data:; frame-ancestors <플랫폼 출처>`를 건다. 앱은 네트워크를 직접 쓰지 못하고 `postMessage`로 플랫폼 화면에만 요청한다.
+- 앱 응답에는 CSP `default-src 'self'; script-src 'self' 'unsafe-inline' <허용 CDN>; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob:; connect-src 'none'; frame-ancestors <플랫폼 출처>`를 건다. 앱은 네트워크를 직접 쓰지 못하고 `postMessage`로 플랫폼 화면에만 요청한다.
+- 바이브 코딩한 앱은 대부분 한 파일 안에 인라인 스크립트를 두므로 `'unsafe-inline'`을 허용한다. 앱은 출처가 없는 sandbox에서 실행되고 네트워크가 막혀 있어서, 앱 안의 스크립트가 할 수 있는 일은 해당 참가자 권한의 SDK 호출뿐이다.
 - 플랫폼 화면이 참가 코드 세션을 갖고 SDK 요청을 검증해 API로 전달한다. 앱이 보낸 워크숍 ID·참가 코드는 믿지 않고 세션 값을 쓴다.
 
 ### 업로드 검사
@@ -62,9 +63,10 @@
 | 항목 | 기준 |
 |---|---|
 | 파일 | html, css, js, json, 이미지, 폰트만. 서버 코드·실행 파일 거부. 압축 해제 후 10MB 이하 |
-| 외부 스크립트 | 허용 CDN(cdnjs, jsdelivr)의 버전 고정 URL만 |
+| 외부 리소스 | 플랫폼 제공 경로(`/_moco/vendor`, `/_moco/fonts`) 우선. 그 밖에는 cdnjs·jsdelivr의 버전 고정 URL만. Google Fonts 등 다른 출처는 거부 |
 | 금지 패턴 | API 키 형태(`sk-ant-` 등), 외부 AI 엔드포인트 주소. `fetch`·XHR·WebSocket은 CSP가 막으므로 업로드 시 경고만 |
 | 개인정보 입력란 | 이름·연락처·이메일·주민번호를 묻는 입력란을 경고하고, 관리자가 수정하기 전까지 게시하지 않음 |
+| 내장 자료 | 50KB가 넘는 base64·비이미지 data URI는 거부. 자료는 소스 라이브러리에 등록하고 ID로 참조 |
 
 검사를 통과하면 테스트 참가 코드로 미리보기를 연다. 관리자가 승인하면 해당 버전을 게시하며 게시한 버전은 바꾸지 않는다. 수정은 새 버전으로 올리고 이전 버전으로 되돌릴 수 있다. 미리보기 중 AI 호출은 참가자가 아닌 워크숍 운영비로 집계한다.
 
