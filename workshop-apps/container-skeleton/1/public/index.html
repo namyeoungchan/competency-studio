@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>컨테이너 앱 기본 틀</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header><strong>아이디어 실습</strong><span id="who"></span></header>
+<main>
+  <section id="enter">
+    <h1>참가 코드를 입력해 주세요</h1>
+    <form id="code-form"><label for="code">참가 코드</label><input id="code" maxlength="20" autocomplete="off" placeholder="예: P-017"><button class="btn">입장</button></form>
+  </section>
+  <section id="work" hidden>
+    <label for="topic">토론할 주제</label>
+    <textarea id="topic" rows="3" maxlength="300"></textarea>
+    <div class="row"><button class="btn" id="suggest">아이디어 제안받기</button><button class="btn sub" id="more">더 제안받기</button></div>
+    <ul id="items"></ul>
+  </section>
+  <p id="msg" role="status" aria-live="polite"></p>
+</main>
+</body>
+</html>

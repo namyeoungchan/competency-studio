@@ -1,0 +1,46 @@
+name: Pages
+# 공개 사이트에는 허용 목록의 파일만 올린다. 견적서·제안서·intake·examples 등 고객 자료는 절대 넣지 않는다.
+on:
+  push:
+    branches: [main]
+    paths: ['docs/site/**', 'docs/apps/spec-builder.html', 'docs/operations/dashboard-mock.html', 'docs/design/workshop-architecture.*', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Assemble allowlisted site
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp docs/site/index.html _site/index.html
+          cp docs/apps/spec-builder.html _site/spec-builder.html
+          cp docs/operations/dashboard-mock.html _site/dashboard.html
+          cp docs/design/workshop-architecture.html _site/architecture.html
+          cp docs/design/workshop-architecture.pdf _site/architecture.pdf
+          if grep -rlE "sk-ant-|BEGIN [A-Z ]*PRIVATE KEY|MOCO-20261111" _site; then echo "공개하면 안 되는 내용이 있음"; exit 1; fi
+          ls -la _site
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

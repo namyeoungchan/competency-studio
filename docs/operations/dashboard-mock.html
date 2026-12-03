@@ -288,7 +288,7 @@ const STAGES = { container: ['검사', '빌드', '스캔', '미리보기', '승�
 const A = [
   { id: 'competency-studio', v: '24', kind: 'container', by: '가람전자 관리자', at: '01-20 15:12', stage: 4, fail: false,
     image: 'ghcr.io/withmoco/workshop-app-competency-studio@sha256:3f1c…9a2e', sbom: 'competency-studio-24.cdx.json (412 패키지, CRITICAL 0 · HIGH 1)',
-    issues: [['w', '서버 쪽 내장 자료 선언: PSI 역량 Pool — 원 고객사 승인 2026-12-10'], ['w', 'server/excel.mjs: 외부 주소 없음 · 게이트웨이 호출만 확인'], ['w', 'HIGH 취약점 1건 (fast-xml-parser) — 배포는 가능, 다음 버전에서 갱신']],
+    issues: [['w', '서버 쪽 내장 자료 선언: 역량 Pool (고객사 자료) — 사용 승인 문서 첨부'], ['w', 'server/excel.mjs: 외부 주소 없음 · 게이트웨이 호출만 확인'], ['w', 'HIGH 취약점 1건 (fast-xml-parser) — 배포는 가능, 다음 버전에서 갱신']],
     review: ['게이트웨이 밖으로 보내는 요청이 없는지 코드에서 확인함', '서버 쪽 내장 자료의 출처·사용 승인을 확인함', '프롬프트가 브라우저로 내려가지 않는 것을 미리보기에서 확인함'], deployed: [] },
   { id: 'competency-studio', v: '23', kind: 'container', by: 'moco 운영자', at: '01-08 10:40', stage: 5, fail: false,
     image: 'ghcr.io/withmoco/workshop-app-competency-studio@sha256:a81d…07bc', sbom: 'competency-studio-23.cdx.json (409 패키지, CRITICAL 0)', issues: [], review: [], deployed: ['ws-garam-0115', 'ws-nara-0115'], approvedBy: 'moco 운영자 · 01-09' },
