@@ -20,6 +20,8 @@ jobs:
         run: |
           python3 scripts/app_constraints.py --check
           python3 scripts/app_check.py --prompts docs/apps/builder/prompts
+          python3 scripts/container_check.py .agents/skills/build-workshop-app/assets/container-skeleton
+          (cd .agents/skills/build-workshop-app/assets/container-skeleton && node --test test/*.test.mjs)
           for app in examples/apps/*/ .agents/skills/build-workshop-app/assets/app-skeleton/; do
             python3 scripts/app_check.py "$app"
           done

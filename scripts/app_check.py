@@ -61,7 +61,7 @@ VAR_TYPES = {"string", "number", "boolean", "enum", "list"}
 COMPAT_CALL = re.compile(r"""claude\??\.use\(\s*['"](\w+)['"]""")
 
 
-def read_app(target):
+def read_app(target, max_total=MAX_TOTAL):
     """Return {posix path: bytes} for a folder or zip, refusing unsafe entries."""
     files, problems = {}, []
     if target.is_dir():
@@ -74,8 +74,10 @@ def read_app(target):
     else:
         with zipfile.ZipFile(target) as archive:
             infos = [i for i in archive.infolist() if not i.is_dir()]
-            if sum(i.file_size for i in infos) > MAX_TOTAL:
-                return files, [f"압축 해제 후 {MAX_TOTAL // 1024 // 1024}MB를 넘음"]
+            if sum(i.file_size for i in infos) > max_total:
+                return files, [f"압축 해제 후 {max_total // 1024 // 1024}MB를 넘음"]
+            if any(i.compress_size and i.file_size / i.compress_size > 200 for i in infos):
+                return files, ["압축률이 비정상적으로 높은 파일이 있음 (압축 폭탄 의심)"]
             for info in infos:
                 name = PurePosixPath(info.filename)
                 if name.is_absolute() or ".." in name.parts:

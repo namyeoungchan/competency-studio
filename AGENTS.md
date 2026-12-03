@@ -9,6 +9,6 @@
 - 작업 브랜치는 feat/이슈-요약 또는 fix/이슈-요약을 사용한다. PR 제목은 feat(scope): 요약 형식을 권장한다. squash merge 후 main에서 릴리스 태그를 만든다.
 - 새 프레임워크, 패키지 매니저, 모듈 경계 변경은 PR에 이유·대안·전환비용을 기록한다. 승인된 기준 변경은 설정, CI와 이 파일에 함께 반영한다.
 
-워크숍 앱(설문·투표·AI 실습)은 .agents/skills/build-workshop-app 절차를 따른다. 프롬프트 문구는 앱 코드에 두지 않고 서버 전용 prompts/ 템플릿으로 둔다.
+워크숍 앱(설문·투표·AI 실습)은 .agents/skills/build-workshop-app 절차를 따른다. 프롬프트 문구는 앱 코드에 두지 않고 서버 전용 prompts/ 템플릿으로 둔다. 서버 로직이 필요한 앱은 docs/operations/container-apps.md의 컨테이너 앱 규격(게이트웨이 전용, 운영자 승인)을 따르고 scripts/container_check.py를 통과시킨다.
 
 프로젝트 작업 전 docs/README.md와 해당 프로젝트 plan.json을 읽는다. 변경 요청이나 PR에 프로젝트 ID·WBS ID를 연결한다. 일정·검수 기준 변경은 python3 scripts/pm.py render로 반영하고 승인 근거를 CONTROL.md에 기록한다.

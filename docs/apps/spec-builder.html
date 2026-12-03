@@ -116,7 +116,7 @@
 <!-- constraints:start -->
 <script type="application/json" id="moco-constraints">
 {
- "version": "3",
+ "version": "4",
  "fixed": [
   {
    "id": "no-pii",
@@ -190,10 +190,20 @@
   {
    "id": "static-only",
    "category": "앱 형태",
-   "rule": "정적 파일(html·css·js·json·이미지·글꼴)만 올린다. 서버 코드·설정 금지, 전체 10MB·파일 300개 이하.",
+   "rule": "정적 앱은 정적 파일(html·css·js·json·이미지·글꼴)만 올린다. 서버 코드·설정 금지, 전체 10MB·파일 300개 이하. 서버 로직이 필요하면 컨테이너 앱으로 올린다.",
    "why": "업로드한 코드가 서버에서 실행되지 않게 함",
    "enforcedBy": [
     "app_check"
+   ]
+  },
+  {
+   "id": "container",
+   "category": "앱 형태",
+   "rule": "컨테이너 앱은 소스와 Dockerfile을 zip으로 올리고 플랫폼이 빌드한다. 베이스 이미지는 허용 목록을 digest로 고정, non-root 실행, 원격 스크립트·비밀값 금지. AI·저장은 게이트웨이로만, 컨테이너에는 AI·Render 키와 DB 접속 정보가 없다. moco 운영자의 코드 리뷰·승인 후에만 배포한다.",
+   "why": "서버 코드가 우리 인프라에서 돌아가도 마스킹·과금·격리가 지켜지고, 송신 위험은 리뷰로 막음",
+   "enforcedBy": [
+    "app_check",
+    "server"
    ]
   },
   {

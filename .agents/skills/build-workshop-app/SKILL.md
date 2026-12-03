@@ -41,6 +41,17 @@ description: 관리자가 웹 폼(docs/apps/spec-builder.html)에서 만든 app-
 
 명세 작성 폼에서도 같은 요청을 "말로 고치기"에 적을 수 있다. 관리자 페이지에서는 서버 템플릿 `design-edit`가, 파일로 열었을 때는 빠른 명령 해석기가 처리하고, 두 경우 모두 허용된 값과 대비 기준만 통과한다.
 
+## 컨테이너 앱으로 만들기
+
+서버 쪽 로직(프롬프트 조립, 자료 검색, 엑셀 생성)이 필요하면 정적 앱 대신 컨테이너 앱으로 만든다. 규격은 [docs/operations/container-apps.md](../../../docs/operations/container-apps.md).
+
+1. [assets/container-skeleton](assets/container-skeleton)을 `workshop-apps/<앱 ID>/<버전>/`으로 복사해서 시작한다. `moco.json`의 id·version을 경로와 맞춘다.
+2. 프롬프트는 `server/prompts/`에 템플릿으로 두고 `template.mjs`로 렌더링한다. 브라우저 코드(`public/`)에는 프롬프트 문구를 두지 않는다.
+3. AI는 게이트웨이 `/v1/ai/messages`, 저장은 `/v1/data`로만 한다. 기능마다 `label`을 붙여 사용량을 나눈다. Anthropic 키·DB 접속 정보를 쓰지 않는다.
+4. 큰 서버 쪽 자료(Pool 등)를 넣으면 `moco.json` `serverData`에 출처·승인 근거를 적는다. 브라우저 폴더에는 넣지 않는다.
+5. `node --test test/*.test.mjs`(가짜 게이트웨이)와 `python3 scripts/container_check.py <폴더>`를 통과시킨다. 경고(게이트웨이 밖 주소 등)는 보고에 적는다.
+6. zip으로 묶어 관리자 대시보드에 올린다. 빌드·스캔은 `app-build.yml`, 배포는 운영자 승인 후 대시보드가 한다.
+
 ## 기존 바이브 코딩 앱 옮기기
 
 1. 앱에서 AI를 부르는 곳(`window.claude.use('sample')`, `fetch('/api/ai')` 등)과 프롬프트를 조립하는 함수를 찾는다.

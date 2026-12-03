@@ -95,6 +95,19 @@
   dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); max-width: 440px; width: calc(100% - 32px); }
   dialog::backdrop { background: rgb(0 0 0 / .35); }
   dialog textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); color: var(--ink); }
+  .views { display: flex; gap: 4px; margin-left: 12px; }
+  .views button { font: inherit; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .views button[aria-pressed="true"] { background: var(--soft); color: var(--ink); font-weight: 700; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted); margin-bottom: 14px; background: var(--card); }
+  .stages { display: flex; gap: 4px; flex-wrap: wrap; }
+  .stage { font-size: 12px; border-radius: 999px; padding: 2px 9px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .stage.done { border-color: var(--good); color: var(--ink); }
+  .stage.now { border-color: var(--primary); background: var(--soft); color: var(--ink); font-weight: 700; }
+  .stage.fail { border-color: var(--critical); color: var(--critical); font-weight: 700; }
+  .issues { list-style: none; margin: 6px 0 12px; padding: 0; font-size: 13px; }
+  .issues li { padding: 4px 0; }
+  .checklist label { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; margin: 6px 0; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
   #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--card); padding: 8px 14px; border-radius: 8px; display: none; }
 </style>
 </head>
@@ -103,16 +116,26 @@
   <h1>moco 운영 대시보드</h1>
   <span class="pill">최신 릴리스 v1.4.0</span>
   <span class="pill">Render 워크스페이스 연결됨</span>
+  <nav class="views" aria-label="보기"><button type="button" data-view="ws" aria-pressed="true">워크숍</button><button type="button" data-view="apps" aria-pressed="false">앱</button></nav>
   <span class="spacer"></span>
   <span class="sub">운영자 · moco</span>
 </header>
 <div class="mock">시안 — 예시 데이터입니다. 실제 Render API·DB와 연결되어 있지 않고, 켜기·끄기는 화면에서만 흉내 냅니다.</div>
 <main>
+  <div id="view-apps" hidden>
+    <div class="drop" id="drop">앱 zip을 여기에 끌어 놓거나 <button type="button" class="btn sub" data-do="upload">파일 고르기</button><div class="sub" style="margin-top:6px">정적 앱(manifest.json) 또는 컨테이너 앱(moco.json + Dockerfile). 올리면 압축 해제 → 검사 → 빌드 → 스캔 → 미리보기 순서로 진행됩니다.</div></div>
+    <div class="layout">
+      <section class="card tbl" aria-label="앱 버전"><table id="apps"></table></section>
+      <aside class="card detail" id="app-detail" aria-label="앱 상세"></aside>
+    </div>
+  </div>
+  <div id="view-ws">
   <section class="tiles" id="tiles" aria-label="요약"></section>
   <div class="bar-row" id="filters"></div>
   <div class="layout">
     <section class="card tbl" aria-label="워크숍 목록"><table id="list"></table></section>
     <aside class="card detail" id="detail" aria-label="워크숍 상세"></aside>
+  </div>
   </div>
 </main>
 <dialog id="confirm">
@@ -260,7 +283,47 @@ function detail() {
   $('#detail').innerHTML = `<h2>${esc(w.title)}</h2><div class="sub">${esc(w.customer)} · <span class="status"><span class="dot" style="background:${COLOR[w.status]}"></span>${LABEL[w.status]}</span></div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>${body}`;
 }
-function renderAll() { tiles(); filters(); list(); detail(); }
+/* ---------- 앱 보기 ---------- */
+const STAGES = { container: ['검사', '빌드', '스캔', '미리보기', '승인', '배포 가능'], static: ['검사', '미리보기', '승인', '배포 가능'] };
+const A = [
+  { id: 'competency-studio', v: '24', kind: 'container', by: '가람전자 관리자', at: '01-20 15:12', stage: 4, fail: false,
+    image: 'ghcr.io/withmoco/workshop-app-competency-studio@sha256:3f1c…9a2e', sbom: 'competency-studio-24.cdx.json (412 패키지, CRITICAL 0 · HIGH 1)',
+    issues: [['w', '서버 쪽 내장 자료 선언: PSI 역량 Pool — 원 고객사 승인 2026-12-10'], ['w', 'server/excel.mjs: 외부 주소 없음 · 게이트웨이 호출만 확인'], ['w', 'HIGH 취약점 1건 (fast-xml-parser) — 배포는 가능, 다음 버전에서 갱신']],
+    review: ['게이트웨이 밖으로 보내는 요청이 없는지 코드에서 확인함', '서버 쪽 내장 자료의 출처·사용 승인을 확인함', '프롬프트가 브라우저로 내려가지 않는 것을 미리보기에서 확인함'], deployed: [] },
+  { id: 'competency-studio', v: '23', kind: 'container', by: 'moco 운영자', at: '01-08 10:40', stage: 5, fail: false,
+    image: 'ghcr.io/withmoco/workshop-app-competency-studio@sha256:a81d…07bc', sbom: 'competency-studio-23.cdx.json (409 패키지, CRITICAL 0)', issues: [], review: [], deployed: ['ws-garam-0115', 'ws-nara-0115'], approvedBy: 'moco 운영자 · 01-09' },
+  { id: 'skill-studio', v: '2', kind: 'container', by: '나라물산 관리자', at: '01-21 09:05', stage: 0, fail: true, image: '', sbom: '',
+    issues: [['e', 'Dockerfile: node:22-alpine — 베이스 이미지는 digest(@sha256:…)로 고정 [container]'], ['e', 'server/ai.js: 외부 AI 주소 api.anthropic.com — AI는 MOCO_GATEWAY_URL로만 [container]'], ['e', 'public/app.js:212: 브라우저로 내려가는 파일에 프롬프트 문구 [server-templates]']], review: [], deployed: [] },
+  { id: 'sample-poll', v: '2', kind: 'static', by: 'moco 운영자', at: '01-10 11:20', stage: 3, fail: false, image: '', sbom: '', issues: [['w', 'app-spec.json: 패키지에서 제외됨']], review: [], deployed: ['ws-garam-0115', 'ws-dain-0129'], approvedBy: 'moco 운영자 · 01-10' },
+];
+let selApp = 0, view = 'ws';
+function stagesHtml(a) {
+  const st = STAGES[a.kind];
+  return `<div class="stages">${st.map((x, i) => `<span class="stage ${a.fail && i === a.stage ? 'fail' : i < a.stage ? 'done' : i === a.stage ? 'now' : ''}">${a.fail && i === a.stage ? '✕ ' : i < a.stage ? '✓ ' : ''}${x}</span>`).join('')}</div>`;
+}
+function appsView() {
+  $('#apps').innerHTML = `<thead><tr><th>앱 · 버전</th><th>종류</th><th>진행</th><th>배포된 워크숍</th></tr></thead><tbody>${A.map((a, i) => `
+    <tr class="ws" data-app="${i}" aria-selected="${i === selApp}" tabindex="0"><td class="wcol"><div class="title">${esc(a.id)} v${esc(a.v)}</div><div class="sub">${esc(a.by)} · ${esc(a.at)}</div></td>
+    <td>${a.kind === 'container' ? '컨테이너' : '정적'}</td><td>${stagesHtml(a)}</td><td class="sub">${a.deployed.length ? a.deployed.map(esc).join('<br>') : '—'}</td></tr>`).join('')}</tbody>`;
+  const a = A[selApp], last = STAGES[a.kind].length - 1, approving = a.stage === last - 1 && !a.fail;
+  const targets = W.filter(w => ['ready', 'closed'].includes(w.status));
+  $('#app-detail').innerHTML = `<h2>${esc(a.id)} v${esc(a.v)}</h2><div class="sub">${a.kind === 'container' ? '컨테이너 앱 (소스 + Dockerfile)' : '정적 앱'} · ${esc(a.by)}</div>
+    <div style="margin:12px 0">${stagesHtml(a)}</div>
+    ${a.image ? `<dl class="info"><dt>이미지</dt><dd><code>${esc(a.image)}</code></dd><dt>SBOM</dt><dd>${esc(a.sbom)}</dd>${a.approvedBy ? `<dt>승인</dt><dd>${esc(a.approvedBy)}</dd>` : ''}</dl>` : ''}
+    ${a.issues.length ? `<h3 style="font-size:14px;margin:0">검사 결과</h3><ul class="issues">${a.issues.map(([k, t]) => `<li style="color:${k === 'e' ? 'var(--critical)' : 'var(--ink)'}">${k === 'e' ? '✕ 오류' : '▲ 확인'} · ${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${a.fail ? '<p class="note">오류를 고쳐 같은 버전 번호로 다시 올리거나 새 버전으로 올립니다. 빌드는 검사를 통과해야 시작됩니다.</p>' : ''}
+    ${approving ? `<h3 style="font-size:14px;margin:8px 0 0">운영자 리뷰</h3><div class="checklist">${(a.review.length ? a.review : ['미리보기에서 화면과 동작을 확인함']).map((t, i) => `<label><input type="checkbox" data-review="${i}"> ${esc(t)}</label>`).join('')}</div>
+      <div class="actions"><button class="btn" data-do="approve" disabled>승인</button><button class="btn danger" data-do="reject">반려</button></div>
+      <p class="note">${a.kind === 'container' ? '참가자 입력은 게이트웨이 마스킹 전에 컨테이너를 거치므로, 컨테이너 앱은 운영자 승인 후에만 배포됩니다.' : '정적 앱은 자동 검사 통과 후 승인하면 배포할 수 있습니다.'}</p>` : ''}
+    ${a.stage === last ? `<h3 style="font-size:14px;margin:8px 0 6px">워크숍에 배포</h3><div class="actions"><select id="deploy-target" class="btn sub" style="color:var(--ink)">${targets.map(w => `<option value="${w.id}">${esc(w.title)} (${LABEL[w.status]})</option>`).join('')}</select><button class="btn" data-do="deploy" ${targets.length ? '' : 'disabled'}>배포</button></div>
+      <p class="note">진행 중이거나 켜는 중인 워크숍에는 배포할 수 없습니다(동결). 같은 이미지(digest)를 여러 워크숍에 배포합니다.</p>` : ''}`;
+}
+function renderAll() {
+  $('#view-ws').hidden = view !== 'ws'; $('#view-apps').hidden = view !== 'apps';
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  if (view === 'apps') return appsView();
+  tiles(); filters(); list(); detail();
+}
 
 function start(w) {
   w.status = 'starting'; w.server = 'busy'; w.next = 'health check 대기'; log(w, '켜기 요청 (resume → 202) — 운영자'); renderAll();
@@ -279,6 +342,16 @@ function askStop(w) {
 }
 
 document.addEventListener('click', e => {
+  const v = e.target.closest('[data-view]'); if (v) { view = v.dataset.view; return renderAll(); }
+  if (view === 'apps') {
+    const r = e.target.closest('tr[data-app]'); if (r) { selApp = Number(r.dataset.app); return appsView(); }
+    const d = e.target.closest('[data-do]'); if (!d) return; const a = A[selApp];
+    if (d.dataset.do === 'approve') { a.stage += 1; a.approvedBy = 'moco 운영자 · 방금'; toast(`${a.id} v${a.v} 승인 — 배포할 수 있습니다`); }
+    else if (d.dataset.do === 'reject') { a.fail = true; a.issues.unshift(['e', '운영자 반려 — 사유를 올린 사람에게 알림']); toast('반려했습니다'); }
+    else if (d.dataset.do === 'deploy') { const id = $('#deploy-target').value, w = W.find(x => x.id === id); if (!a.deployed.includes(id)) a.deployed.push(id); log(w, `${a.id} v${a.v} 배포 (${a.image ? 'digest 고정' : '정적'})`); toast(`${w.title}에 배포했습니다`); }
+    else if (d.dataset.do === 'upload') toast('시안에서는 업로드를 흉내 냅니다 — 실제로는 압축 해제 후 container_check 검사부터 시작');
+    return appsView();
+  }
   const t = e.target.closest('[data-toggle],[data-filter],[data-tab],[data-do],tr.ws'); if (!t) return;
   if (t.dataset.toggle) { e.stopPropagation(); const w = W.find(x => x.id === t.dataset.toggle); selected = w.id; w.server === 'on' ? askStop(w) : start(w); return; }
   if (t.dataset.filter) { filter = t.dataset.filter; return renderAll(); }
@@ -296,7 +369,10 @@ document.addEventListener('click', e => {
   if (t.matches('tr.ws')) { selected = t.dataset.id; renderAll(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr.ws')) { selected = e.target.dataset.id; renderAll(); } });
-document.addEventListener('change', e => { if (e.target.id === 'cust') { customer = e.target.value; renderAll(); } });
+document.addEventListener('change', e => {
+  if (e.target.id === 'cust') { customer = e.target.value; renderAll(); }
+  if (e.target.dataset.review !== undefined) { const all = [...document.querySelectorAll('[data-review]')]; document.querySelector('[data-do=approve]').disabled = !all.every(x => x.checked); }
+});
 document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value.trim(); list(); } });
 document.addEventListener('mousemove', e => {
   const hit = e.target.closest('.hit'), tip = document.querySelector('.chart .tip'); if (!tip) return;

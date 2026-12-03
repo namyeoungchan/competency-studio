@@ -1,0 +1,95 @@
+name: Workshop app build
+# 대시보드가 workshop-apps/<앱 ID>/<버전>/에 커밋한 컨테이너 앱을 검사·빌드·스캔해 GHCR에 digest로 저장한다.
+# docs/operations/container-apps.md. 빌드 단계에는 비밀값이 없고, 레지스트리 로그인은 스캔을 통과한 뒤에만 한다.
+on:
+  push:
+    branches: [main]
+    paths: ['workshop-apps/**']
+  workflow_dispatch:
+    inputs:
+      app: { description: '앱 ID', required: true }
+      version: { description: '버전', required: true }
+permissions:
+  contents: read
+concurrency:
+  group: workshop-app-build-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TRIVY: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Find app versions to build
+        id: find
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_APP: ${{ inputs.app }}
+          IN_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            list="$IN_APP/$IN_VERSION"
+          else
+            list=$(git diff --name-only HEAD~1 HEAD -- workshop-apps | cut -d/ -f2,3 | sort -u | tr '\n' ' ')
+          fi
+          for item in $list; do
+            [[ "$item" =~ ^[a-z][a-z0-9-]{1,39}/[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "잘못된 앱/버전 경로: $item"; exit 1; }
+          done
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+      - name: Check, build, scan, push
+        env:
+          LIST: ${{ steps.find.outputs.list }}
+          OWNER: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
+          HOOK_URL: ${{ vars.MOCO_BUILD_HOOK_URL }}
+          HOOK_SECRET: ${{ secrets.MOCO_BUILD_HOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          owner=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          for item in $LIST; do
+            app=${item%%/*}; ver=${item##*/}; dir="workshop-apps/$app/$ver"
+            echo "::group::$app $ver"
+            python3 scripts/container_check.py "$dir" --json | tee "out/$app-$ver.check.json"
+            python3 - "$dir" "$app" "$ver" <<'PY'
+          import json, pathlib, sys
+          m = json.loads(pathlib.Path(sys.argv[1], "moco.json").read_text())
+          assert (m["id"], m["version"]) == (sys.argv[2], sys.argv[3]), "moco.json의 id·version이 경로와 다름"
+          PY
+            image="ghcr.io/$owner/workshop-app-$app:$ver"
+            if docker manifest inspect "$image" >/dev/null 2>&1; then echo "$image 이미 있음 — 버전은 바꾸지 않음"; exit 1; fi
+            docker build --pull \
+              --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label moco.app="$app" --label moco.version="$ver" --label moco.commit="$GITHUB_SHA" \
+              -t "$image" "$dir"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image \
+              --exit-code 1 --severity CRITICAL --scanners vuln,secret --no-progress "$image"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/out:/out" "$TRIVY" image \
+              --format cyclonedx --output "/out/$app-$ver.cdx.json" --no-progress "$image"
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            docker push "$image"
+            digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$image")
+            docker logout ghcr.io
+            echo "digest: $digest"
+            payload=$(python3 -c 'import json,sys; print(json.dumps({"app":sys.argv[1],"version":sys.argv[2],"image":sys.argv[3],"commit":sys.argv[4],"run":sys.argv[5]}))' "$app" "$ver" "$digest" "$GITHUB_SHA" "$GITHUB_RUN_ID")
+            echo "$payload" > "out/$app-$ver.build.json"
+            if [[ -n "$HOOK_URL" && -n "$HOOK_SECRET" ]]; then
+              sig=$(printf '%s' "$payload" | openssl dgst -sha256 -hmac "$HOOK_SECRET" -hex | awk '{print $2}')
+              curl -fsS -X POST "$HOOK_URL" -H 'content-type: application/json' -H "x-moco-signature: sha256=$sig" --data "$payload"
+            fi
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: workshop-app-build
+          path: out/
+          if-no-files-found: ignore
