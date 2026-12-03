@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/build
+**/.gradle
+.git
+release
+examples
+docs/intake

@@ -12,6 +12,13 @@ Usage: python3 scripts/render_ops.py <command> [args]
                                   create a test web service that Render builds from a public repo's Dockerfile
                                   (env-file: KEY=VALUE lines, test values only)
   deploys <service-id>            recent deploys and their status (read-only)
+  create-dashboard <owner-id> <repo-url> [--plan=free|starter] --yes
+                                  create the operations dashboard service (deploy/dashboard/Dockerfile). Secrets come from
+                                  ~/.config/moco/{render,dashboard,dashboard-db}.env and are never printed
+  create-postgres <owner-id> <name> [--plan=free] --yes
+                                  create a Render Postgres for the dashboard
+  postgres-env <postgres-id> <out-file>
+                                  write DATABASE_URL (internal and external) to out-file (chmod 600); nothing is printed
   delete <service-id> --yes       delete a service (only names starting with moco-test-)
 
 The API key is read from RENDER_API_KEY or ~/.config/moco/render.env (RENDER_API_KEY=...).
@@ -150,6 +157,39 @@ def main():
     elif cmd == "deploys":
         code, data = call("GET", f"/services/{args[0]}/deploys?limit=5")
         print(code, json.dumps([{k: x["deploy"].get(k) for k in ("id", "status", "createdAt", "finishedAt")} for x in data or []] if code == 200 else data, ensure_ascii=False, indent=1))
+    elif cmd == "create-dashboard":
+        need_yes()
+        env = {}
+        for name in ("render.env", "dashboard.env", "dashboard-db.env"):
+            for line in (Path.home() / ".config/moco" / name).read_text().splitlines():
+                if "=" in line:
+                    k, v = line.split("=", 1)
+                    env[k.strip()] = v.strip().strip("'\"")
+        env["DATABASE_URL"] = env.pop("DATABASE_URL_INTERNAL")
+        env["COOKIE_SECURE"] = "true"
+        body = {"type": "web_service", "name": "moco-dashboard", "ownerId": args[0], "repo": args[1], "branch": "main",
+                "autoDeploy": "no", "envVars": [{"key": k, "value": v} for k, v in env.items()],
+                "serviceDetails": {"runtime": "docker", "plan": plan, "region": "singapore", "numInstances": 1,
+                                   "healthCheckPath": "/healthz",
+                                   "envSpecificDetails": {"dockerfilePath": "./deploy/dashboard/Dockerfile", "dockerContext": "."}}}
+        code, data = call("POST", "/services", body)
+        print(code, json.dumps(summary(data.get("service", data)) if code in (200, 201) else data, ensure_ascii=False, indent=1))
+        print("환경 변수:", ", ".join(sorted(env)), "(값은 출력하지 않음)")
+    elif cmd == "create-postgres":
+        need_yes()
+        body = {"name": args[1], "ownerId": args[0], "plan": plan if plan != "starter" else "free", "region": "singapore", "version": "16"}
+        code, data = call("POST", "/postgres", body)
+        keep = ("id", "name", "plan", "region", "status", "version", "expiresAt")
+        print(code, json.dumps({k: data.get(k) for k in keep} if code in (200, 201) else data, ensure_ascii=False, indent=1))
+    elif cmd == "postgres-env":
+        code, data = call("GET", f"/postgres/{args[0]}/connection-info")
+        if code != 200:
+            sys.exit(f"연결 정보 조회 실패 {code}: {data}")
+        out = Path(args[1])
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(f"DATABASE_URL={data['externalConnectionString']}\nDATABASE_URL_INTERNAL={data['internalConnectionString']}\n")
+        out.chmod(0o600)
+        print(f"저장: {out} (권한 600, 내용은 출력하지 않음)")
     elif cmd == "delete":
         need_yes()
         s = service(args[0])
