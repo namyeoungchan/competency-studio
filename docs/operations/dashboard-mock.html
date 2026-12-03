@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>운영 대시보드 시안</title>
+<style>
+  :root {
+    --bg: #F6F8F8; --card: #FFFFFF; --ink: #1B2A2B; --muted: #5B6B6C; --line: #DCE6E4; --soft: #EAF2F0;
+    --primary: #0F6E6A; --on-primary: #FFFFFF; --bar: #0F6E6A; --bar-soft: #CFE3E0;
+    --good: #0CA30C; --warning: #FAB219; --serious: #EC835A; --critical: #D03B3B; --status-ink: #1B2A2B;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121A1A; --card: #182222; --ink: #E6EFED; --muted: #9DB0AE; --line: #2C3F3D; --soft: #1E2B2B;
+      --primary: #4DB6AC; --on-primary: #0B1414; --bar: #4DB6AC; --bar-soft: #284442; --status-ink: #E6EFED; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14.5px/1.55 "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; background: var(--card); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  .pill { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--muted); }
+  .spacer { flex: 1; }
+  .mock { background: color-mix(in srgb, var(--warning) 22%, var(--card)); color: var(--status-ink); font-size: 13px; padding: 6px 24px; }
+  main { max-width: 1320px; margin: 0 auto; padding: 18px 24px 40px; }
+  @media (max-width: 720px) { main, header, .mock { padding-left: 16px; padding-right: 16px; } }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile b { display: block; font-size: 24px; line-height: 1.25; }
+  .tile span { color: var(--muted); font-size: 12.5px; }
+  .bar-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .bar-row button, .bar-row select, .bar-row input { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 6px 12px; }
+  .bar-row button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; align-items: start; }
+  @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .tbl { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr.ws { cursor: pointer; }
+  tr.ws:hover td { background: var(--soft); }
+  tr.ws[aria-selected="true"] td { background: var(--soft); }
+  .title { font-weight: 700; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .switch { position: relative; width: 44px; height: 24px; border-radius: 999px; border: 0; background: var(--line); cursor: pointer; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--card); transition: left .15s; }
+  .switch[aria-checked="true"] { background: var(--primary); }
+  .switch[aria-checked="true"]::after { left: 23px; }
+  .switch[data-busy="true"] { background: repeating-linear-gradient(45deg, var(--bar-soft) 0 6px, var(--line) 6px 12px); }
+  .switch:disabled { opacity: .4; cursor: not-allowed; }
+  .server { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .meter { width: 120px; }
+  .meter .track { height: 8px; border-radius: 4px; background: var(--bar-soft); overflow: hidden; }
+  .meter .fill { height: 100%; border-radius: 4px; background: var(--bar); }
+  .meter .fill.warn { background: var(--warning); } .meter .fill.crit { background: var(--critical); }
+  .meter small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; white-space: nowrap; }
+  .flag { font-size: 12px; font-weight: 700; }
+  /* detail */
+  .detail { padding: 16px 18px; position: sticky; top: 12px; }
+  .detail h2 { font-size: 17px; margin: 0; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 12px 0; overflow-x: auto; }
+  .tabs button { font: inherit; background: none; border: 0; padding: 8px 10px; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--primary); font-weight: 700; }
+  .timeline { display: flex; gap: 4px; margin: 6px 0 14px; }
+  .timeline div { flex: 1; text-align: center; font-size: 11.5px; color: var(--muted); padding-top: 8px; border-top: 4px solid var(--line); }
+  .timeline div.done { border-top-color: var(--bar-soft); }
+  .timeline div.now { border-top-color: var(--primary); color: var(--ink); font-weight: 700; }
+  dl.info { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; margin: 0 0 14px; font-size: 13.5px; }
+  dl.info dt { color: var(--muted); }
+  dl.info dd { margin: 0; word-break: break-all; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { font: inherit; border-radius: 8px; padding: 7px 14px; border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); cursor: pointer; }
+  .btn.sub { background: var(--card); color: var(--primary); }
+  .btn.danger { background: var(--card); color: var(--critical); border-color: var(--critical); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+  .guard { font-size: 13px; background: color-mix(in srgb, var(--warning) 18%, var(--card)); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+  .kpis div { background: var(--soft); border-radius: 8px; padding: 8px 10px; }
+  .kpis b { display: block; font-size: 18px; }
+  .kpis span { font-size: 12px; color: var(--muted); }
+  .chart { position: relative; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--card); font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -110%); display: none; }
+  .mini td, .mini th { padding: 6px 8px; font-size: 13px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.ver, td.ver .sub { white-space: nowrap; }
+  td.wcol { min-width: 230px; }
+  .log { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .log li { padding: 7px 0; border-bottom: 1px dashed var(--line); }
+  .log time { color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); max-width: 440px; width: calc(100% - 32px); }
+  dialog::backdrop { background: rgb(0 0 0 / .35); }
+  dialog textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); color: var(--ink); }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--card); padding: 8px 14px; border-radius: 8px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>moco 운영 대시보드</h1>
+  <span class="pill">최신 릴리스 v1.4.0</span>
+  <span class="pill">Render 워크스페이스 연결됨</span>
+  <span class="spacer"></span>
+  <span class="sub">운영자 · moco</span>
+</header>
+<div class="mock">시안 — 예시 데이터입니다. 실제 Render API·DB와 연결되어 있지 않고, 켜기·끄기는 화면에서만 흉내 냅니다.</div>
+<main>
+  <section class="tiles" id="tiles" aria-label="요약"></section>
+  <div class="bar-row" id="filters"></div>
+  <div class="layout">
+    <section class="card tbl" aria-label="워크숍 목록"><table id="list"></table></section>
+    <aside class="card detail" id="detail" aria-label="워크숍 상세"></aside>
+  </div>
+</main>
+<dialog id="confirm">
+  <form method="dialog">
+    <h3 id="c-title" style="margin:0 0 8px"></h3>
+    <p id="c-body" style="margin:0 0 10px"></p>
+    <label class="sub" for="c-reason">사유 (기록에 남습니다)</label>
+    <textarea id="c-reason" rows="2"></textarea>
+    <div class="actions" style="margin-top:12px;justify-content:flex-end">
+      <button class="btn sub" value="cancel">취소</button>
+      <button class="btn danger" value="ok" id="c-ok">끄기</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const STATES = [['ready', '대기'], ['starting', '켜는 중'], ['open', '진행 중'], ['closing', '종료 중'], ['closed', '정산 대기'], ['settled', '정산 완료']];
+const LABEL = Object.fromEntries(STATES);
+const COLOR = { ready: 'var(--muted)', starting: 'var(--warning)', open: 'var(--good)', closing: 'var(--warning)', closed: 'var(--serious)', settled: 'var(--muted)' };
+const LATEST = 'v1.4.0';
+const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+const days = (a, n) => Array.from({ length: n }, (_, i) => a[i] ?? 0);
+const people = (n, base) => Array.from({ length: n }, (_, i) => ({ code: `P-${String(i + 1).padStart(3, '0')}`, calls: Math.max(0, Math.round(base + Math.sin(i * 1.7) * base * .6)), })).map(p => ({ ...p, cost: p.calls * 120 }));
+const W = [
+  { id: 'ws-garam-0115', customer: '가람전자', title: '신임 팀장 역량 워크숍 1차', start: '01-15', end: '01-16', status: 'open', server: 'on', active: 18, total: 20, budget: 400000, version: 'v1.4.0', plan: '1 CPU · 2GB', hours: 9.5, daily: [142800, 69600], ppl: people(20, 40),
+    apps: [['competency-studio', '3', '01-12'], ['sample-poll', '2', '01-10']], next: '01-16 18:00 자동 종료',
+    log: [['01-15 08:58', '자동 켜기 완료 (health check 통과)'], ['01-14 09:00', '자동 켜기 예약 실행'], ['01-12 17:20', '앱 competency-studio v3 게시 (운영자)']] },
+  { id: 'ws-nara-0115', customer: '나라물산', title: '역량 모델링 실습 (본사)', start: '01-15', end: '01-17', status: 'open', server: 'on', active: 44, total: 50, budget: 900000, version: 'v1.3.2', plan: '2 CPU · 4GB', hours: 10.2, daily: [388800, 314400], ppl: people(50, 55),
+    apps: [['competency-studio', '2', '01-08']], next: '01-17 18:00 자동 종료',
+    log: [['01-16 14:02', '예산 80% 도달 — 진행자에게 알림'], ['01-15 08:55', '자동 켜기 완료']] },
+  { id: 'ws-garam-0122', customer: '가람전자', title: '신임 팀장 역량 워크숍 2차', start: '01-22', end: '01-23', status: 'starting', server: 'busy', active: 0, total: 20, budget: 400000, version: 'v1.4.0', plan: '1 CPU · 2GB', hours: 0, daily: [], ppl: [],
+    apps: [['competency-studio', '3', '01-12']], next: 'health check 대기',
+    log: [['01-21 09:00', '자동 켜기 요청 (resume → 202)']] },
+  { id: 'ws-dain-0129', customer: '다인제약', title: '영업 리더 BARS 워크숍', start: '01-29', end: '01-30', status: 'ready', server: 'off', active: 0, total: 30, budget: 600000, version: 'v1.3.2', plan: '1 CPU · 2GB', hours: 0, daily: [], ppl: [],
+    apps: [['competency-studio', '3', '01-12'], ['sample-poll', '2', '01-10']], next: '01-28 09:00 자동 켜기',
+    log: [['01-13 11:40', '워크숍 등록 · 서버 생성 후 끔 (운영자)']] },
+  { id: 'ws-nara-0108', customer: '나라물산', title: '역량 모델링 실습 (지사)', start: '01-08', end: '01-09', status: 'closed', server: 'off', active: 0, total: 25, budget: 450000, version: 'v1.3.2', plan: '1 CPU · 2GB', hours: 19.6, daily: [151200, 132000], ppl: people(25, 47),
+    apps: [['competency-studio', '2', '01-05']], next: 'Anthropic 청구 반영 대기 (최대 24시간)',
+    log: [['01-09 18:12', '자동 끄기 완료 · CSV 백업'], ['01-09 18:00', '링크 만료']] },
+  { id: 'ws-garam-1218', customer: '가람전자', title: '파일럿 워크숍', start: '12-18', end: '12-19', status: 'settled', server: 'off', active: 0, total: 12, budget: 200000, version: 'v1.2.0', plan: '1 CPU · 2GB', hours: 18.1, daily: [64800, 50400], ppl: people(12, 40),
+    apps: [['sample-poll', '1', '12-15']], next: '01-18 서비스 삭제 예정 (보관 30일)',
+    log: [['12-21 10:05', '정산 완료 — 앱 합계 115,200원 · Anthropic 112,980원 (차이 1.9%, 캐시 할인)']] },
+];
+W.forEach(w => { w.spent = w.daily.reduce((a, b) => a + b, 0); });
+let filter = 'all', customer = '', q = '', selected = W[0].id, tab = 'overview';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = 'none', 2600); }
+function log(w, text) { const d = new Date(); w.log.unshift([`${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, text]); }
+
+function tiles() {
+  const c = s => W.filter(w => w.status === s).length;
+  const live = W.filter(w => w.status === 'open');
+  const t = [[c('open'), '진행 중'], [c('starting'), '켜는 중'], [c('ready'), '대기 (꺼짐)'], [c('closed'), '정산 대기'],
+    [live.reduce((a, w) => a + w.active, 0) + '명', '지금 접속 중'], [W.reduce((a, w) => a + w.hours, 0).toFixed(1) + '시간', '이번 달 서버 가동']];
+  $('#tiles').innerHTML = t.map(([v, l]) => `<div class="tile"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+}
+function filters() {
+  const opts = [['all', '전체'], ['open', '진행 중'], ['upcoming', '예정'], ['closed', '정산 대기'], ['settled', '정산 완료']];
+  const custs = [...new Set(W.map(w => w.customer))];
+  $('#filters').innerHTML = opts.map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('') +
+    `<select id="cust" aria-label="고객사"><option value="">모든 고객사</option>${custs.map(c => `<option${c === customer ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>` +
+    `<input id="q" type="search" placeholder="워크숍 검색" value="${esc(q)}" aria-label="워크숍 검색">`;
+}
+function visible() {
+  return W.filter(w => (filter === 'all' || (filter === 'upcoming' ? ['ready', 'starting'].includes(w.status) : w.status === filter))
+    && (!customer || w.customer === customer) && (!q || (w.title + w.customer + w.id).includes(q)));
+}
+function meter(w) {
+  const r = w.budget ? w.spent / w.budget : 0, pct = Math.round(r * 100);
+  const cls = r >= 1 ? 'crit' : r >= .8 ? 'warn' : '';
+  const flag = r >= 1 ? '<span class="flag" style="color:var(--critical)">■ 한도 도달</span> ' : r >= .8 ? '<span class="flag">▲ 80% 넘음</span> ' : '';
+  return `<div class="meter" title="예산 ${won(w.budget)} 중 ${won(w.spent)}"><div class="track"><div class="fill ${cls}" style="width:${Math.min(100, pct)}%"></div></div><small>${flag}${pct}% · ${won(w.spent)}</small></div>`;
+}
+function switchHtml(w) {
+  const busy = w.server === 'busy', on = w.server === 'on';
+  const can = ['ready', 'open'].includes(w.status) && !busy;
+  const label = busy ? '전환 중' : on ? '켜짐' : '꺼짐';
+  return `<div class="server"><button type="button" class="switch" role="switch" aria-checked="${on}" data-busy="${busy}" data-toggle="${w.id}" ${can ? '' : 'disabled'} aria-label="${esc(w.title)} 서버 ${label}" title="${can ? '' : '진행 전이나 진행 중일 때만 켜고 끌 수 있습니다'}"></button><span class="sub">${label}</span></div>`;
+}
+function list() {
+  const rows = visible();
+  $('#list').innerHTML = `<thead><tr><th>워크숍</th><th>상태</th><th>서버</th><th>접속 / 인원</th><th>AI 예산</th><th>버전</th><th>다음 자동 작업</th></tr></thead><tbody>${rows.map(w => `
+    <tr class="ws" data-id="${w.id}" aria-selected="${w.id === selected}" tabindex="0">
+      <td class="wcol"><div class="title">${esc(w.title)}</div><div class="sub">${esc(w.customer)} · ${esc(w.start)}~${esc(w.end)} · ${esc(w.id)}</div></td>
+      <td><span class="status"><span class="dot" style="background:${COLOR[w.status]}"></span>${LABEL[w.status]}</span></td>
+      <td>${switchHtml(w)}</td>
+      <td class="num">${w.status === 'open' ? `${w.active} / ${w.total}명` : `— / ${w.total}명`}</td>
+      <td>${meter(w)}</td>
+      <td class="ver"><span class="${w.version === LATEST ? '' : 'sub'}">${esc(w.version)}</span>${w.version === LATEST ? '' : '<div class="sub">갱신 가능</div>'}</td>
+      <td class="sub">${esc(w.next)}</td>
+    </tr>`).join('') || '<tr><td colspan="7" class="sub">조건에 맞는 워크숍이 없습니다.</td></tr>'}</tbody>`;
+}
+
+function chart(w) {
+  if (!w.daily.length) return '<p class="sub">아직 사용량이 없습니다.</p>';
+  const max = Math.max(...w.daily), H = 120, width = 400, slot = (width - 16) / w.daily.length, bw = Math.min(64, slot * .55);
+  const bars = w.daily.map((v, i) => {
+    const h = Math.max(4, Math.round(v / max * (H - 24))), x = 8 + i * slot + (slot - bw) / 2, y = H - h;
+    return `<g><rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="var(--bar)"/><rect class="hit" x="${x - 8}" y="0" width="${bw + 16}" height="${H + 20}" fill="transparent" data-tip="${i + 1}일차 · ${won(v)} · ${Math.round(v / 120)}회 호출"/>
+      ${v === max ? `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="12" fill="var(--ink)">${won(v)}</text>` : ''}
+      <text x="${x + bw / 2}" y="${H + 16}" text-anchor="middle" font-size="12" fill="var(--muted)">${i + 1}일차</text></g>`;
+  }).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${width} ${H + 22}" role="img" aria-label="일차별 AI 비용"><line x1="0" x2="${width}" y1="${H}" y2="${H}" stroke="var(--line)"/>${bars}</svg><div class="tip"></div>
+    <table class="sr"><caption>일차별 AI 비용</caption>${w.daily.map((v, i) => `<tr><th>${i + 1}일차</th><td>${won(v)}</td></tr>`).join('')}</table></div>`;
+}
+function detail() {
+  const w = W.find(x => x.id === selected); if (!w) { $('#detail').innerHTML = '<p class="sub">워크숍을 고르세요.</p>'; return; }
+  const idx = STATES.findIndex(([k]) => k === w.status);
+  const tabs = [['overview', '개요'], ['usage', '사용량'], ['apps', '앱'], ['codes', '참가 코드'], ['log', '기록']];
+  let body = '';
+  if (tab === 'overview') {
+    const guard = w.status === 'open' && w.active > 0 ? `<div class="guard">▲ 참가자 ${w.active}명이 접속 중입니다. 끄면 진행 중인 입력이 저장되지 않을 수 있어 사유를 남겨야 합니다.</div>` : '';
+    body = `<div class="timeline">${STATES.map(([k, l], i) => `<div class="${i < idx ? 'done' : i === idx ? 'now' : ''}">${l}</div>`).join('')}</div>
+      <dl class="info"><dt>기간</dt><dd>${esc(w.start)} ~ ${esc(w.end)}</dd><dt>서버</dt><dd>Render 서비스 ${esc(w.id)} · ${esc(w.plan)} · 가동 ${w.hours}시간</dd>
+      <dt>버전</dt><dd>${esc(w.version)}${w.version === LATEST ? '' : ` → ${LATEST} 갱신 가능 (진행 중에는 동결)`}</dd><dt>참가 주소</dt><dd>apps.example/w/${esc(w.id)}/</dd><dt>자동 일정</dt><dd>${esc(w.next)}</dd></dl>
+      <div class="actions">
+        ${w.status === 'ready' ? `<button class="btn" data-do="start">지금 켜기</button>` : ''}
+        ${w.status === 'open' ? `<button class="btn danger" data-do="stop">링크 닫고 끄기</button>` : ''}
+        ${w.status === 'closed' ? `<button class="btn" data-do="settle">정산 완료 처리</button>` : ''}
+        ${w.version !== LATEST && !['open', 'starting', 'closing'].includes(w.status) ? `<button class="btn sub" data-do="upgrade">${LATEST}로 갱신</button>` : ''}
+        <button class="btn sub" data-do="csv">CSV 내려받기</button>
+      </div>${guard}
+      <p class="note">켜기·끄기는 Render API resume·suspend를 부르고, 켠 뒤에는 health check를 통과해야 "진행 중"이 됩니다. 다른 워크숍 서버에는 영향이 없습니다.</p>`;
+  } else if (tab === 'usage') {
+    const calls = w.ppl.reduce((a, p) => a + p.calls, 0), top = [...w.ppl].sort((a, b) => b.cost - a.cost).slice(0, 8);
+    body = `<div class="kpis"><div><b>${won(w.spent)}</b><span>AI 비용 (앱 계산)</span></div><div><b>${calls.toLocaleString('ko-KR')}회</b><span>AI 호출</span></div>
+      <div><b>${w.ppl.length ? won(w.spent / w.ppl.length) : '—'}</b><span>1인 평균</span></div><div><b>${w.hours}시간</b><span>서버 가동</span></div></div>
+      <h3 style="font-size:14px;margin:0 0 6px">일차별 AI 비용</h3>${chart(w)}
+      <h3 style="font-size:14px;margin:14px 0 6px">참가자별 (비용 높은 순)</h3>
+      ${top.length ? `<table class="mini"><tr><th>참가 코드</th><th class="num">호출</th><th class="num">비용</th></tr>${top.map(p => `<tr><td>${p.code}</td><td class="num">${p.calls}</td><td class="num">${won(p.cost)}</td></tr>`).join('')}</table>` : '<p class="sub">아직 기록이 없습니다.</p>'}
+      <p class="note">${w.status === 'settled' ? '✓ Anthropic 청구액과 대조 완료' : w.status === 'closed' ? '◆ Anthropic 청구 반영 대기 — 보통 4시간, 최대 24시간' : '진행 중에는 앱 계산값을 보여 주고, 종료 후 Anthropic 청구액과 대조합니다.'}</p>`;
+  } else if (tab === 'apps') {
+    body = `<table class="mini"><tr><th>앱</th><th>버전</th><th>게시일</th><th></th></tr>${w.apps.map(([a, v, d]) => `<tr><td>${esc(a)}</td><td>v${esc(v)}</td><td>${esc(d)}</td><td><button class="btn sub" data-do="rollback" ${+v > 1 ? '' : 'disabled'}>v${Math.max(1, v - 1)}로 되돌리기</button></td></tr>`).join('')}</table>
+      <p class="note">앱은 명세 작성 폼과 build-workshop-app 스킬로 만든 zip을 올려 게시합니다. 진행 중에 바꾸면 참가자 화면이 바뀌므로 확인을 받습니다.</p>`;
+  } else if (tab === 'codes') {
+    const used = w.status === 'open' ? w.active : w.ppl.length;
+    body = `<div class="kpis"><div><b>${w.total}개</b><span>발급</span></div><div><b>${used}개</b><span>사용됨</span></div></div>
+      <div class="actions"><button class="btn sub" data-do="codes">코드 5개 더 발급</button><button class="btn sub" data-do="csv">코드 목록 내려받기</button></div>
+      <p class="note">참가 코드에는 개인정보가 없습니다. 코드와 실명의 대응표는 고객사만 보관합니다.</p>`;
+  } else {
+    body = `<ul class="log">${w.log.map(([t, x]) => `<li><time>${esc(t)}</time>${esc(x)}</li>`).join('')}</ul>`;
+  }
+  $('#detail').innerHTML = `<h2>${esc(w.title)}</h2><div class="sub">${esc(w.customer)} · <span class="status"><span class="dot" style="background:${COLOR[w.status]}"></span>${LABEL[w.status]}</span></div>
+    <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>${body}`;
+}
+function renderAll() { tiles(); filters(); list(); detail(); }
+
+function start(w) {
+  w.status = 'starting'; w.server = 'busy'; w.next = 'health check 대기'; log(w, '켜기 요청 (resume → 202) — 운영자'); renderAll();
+  setTimeout(() => { w.status = 'open'; w.server = 'on'; w.next = `${w.end} 18:00 자동 종료`; log(w, 'health check 통과 · 진행 중'); renderAll(); toast(`${w.title} — 진행 중`); }, 1800);
+}
+function stop(w, reason) {
+  w.status = 'closing'; w.server = 'busy'; w.next = '링크 만료 · CSV 백업 중'; log(w, `링크 닫기·끄기 요청 — 운영자${reason ? ` (사유: ${reason})` : ''}`); renderAll();
+  setTimeout(() => { w.status = 'closed'; w.server = 'off'; w.active = 0; w.next = 'Anthropic 청구 반영 대기 (최대 24시간)'; log(w, '끄기 완료 (suspend) · CSV 백업'); renderAll(); toast(`${w.title} — 꺼짐`); }, 1500);
+}
+function askStop(w) {
+  if (w.active === 0) return stop(w, '');
+  $('#c-title').textContent = `${w.title} 서버를 끌까요?`;
+  $('#c-body').textContent = `참가자 ${w.active}명이 접속 중입니다. 링크가 닫히고, 저장되지 않은 입력은 사라질 수 있습니다. 다른 워크숍 서버에는 영향이 없습니다.`;
+  $('#c-reason').value = ''; const d = $('#confirm'); d.returnValue = ''; d.showModal();
+  d.onclose = () => { if (d.returnValue !== 'ok') return; const r = $('#c-reason').value.trim(); if (!r) { toast('사유를 적어야 끌 수 있습니다'); return; } stop(w, r); };
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-toggle],[data-filter],[data-tab],[data-do],tr.ws'); if (!t) return;
+  if (t.dataset.toggle) { e.stopPropagation(); const w = W.find(x => x.id === t.dataset.toggle); selected = w.id; w.server === 'on' ? askStop(w) : start(w); return; }
+  if (t.dataset.filter) { filter = t.dataset.filter; return renderAll(); }
+  if (t.dataset.tab) { tab = t.dataset.tab; return detail(); }
+  const w = W.find(x => x.id === selected);
+  if (t.dataset.do) {
+    const d = t.dataset.do;
+    if (d === 'start') start(w); else if (d === 'stop') askStop(w);
+    else if (d === 'settle') { w.status = 'settled'; w.next = '보관 30일 후 서비스 삭제'; log(w, '정산 완료 처리 — 운영자'); renderAll(); }
+    else if (d === 'upgrade') { w.version = LATEST; log(w, `${LATEST}로 갱신 (deploy)`); renderAll(); toast('새 버전으로 배포했습니다'); }
+    else if (d === 'codes') { w.total += 5; log(w, '참가 코드 5개 추가 발급'); renderAll(); }
+    else toast('시안에서는 내려받기를 흉내 냅니다');
+    return;
+  }
+  if (t.matches('tr.ws')) { selected = t.dataset.id; renderAll(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr.ws')) { selected = e.target.dataset.id; renderAll(); } });
+document.addEventListener('change', e => { if (e.target.id === 'cust') { customer = e.target.value; renderAll(); } });
+document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value.trim(); list(); } });
+document.addEventListener('mousemove', e => {
+  const hit = e.target.closest('.hit'), tip = document.querySelector('.chart .tip'); if (!tip) return;
+  if (!hit) { tip.style.display = 'none'; return; }
+  const box = tip.parentElement.getBoundingClientRect(), r = hit.getBoundingClientRect();
+  tip.textContent = hit.dataset.tip; tip.style.left = `${r.left + r.width / 2 - box.left}px`; tip.style.top = `${r.top - box.top + 20}px`; tip.style.display = 'block';
+});
+renderAll();
+</script>
+</body>
+</html>
