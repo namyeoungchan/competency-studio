@@ -1,5 +1,6 @@
 package com.moco.dashboard.workshop.application;
 
+import com.moco.dashboard.render.Pem;
 import com.moco.dashboard.render.RenderClient;
 import com.moco.dashboard.render.RenderException;
 import com.moco.dashboard.render.RenderProperties;
@@ -117,8 +118,7 @@ public class WorkshopService {
         env.put("APP_ID", "container-skeleton");
         env.put("MOCO_GATEWAY_URL", renderProps.gatewayUrl());
         env.put("MOCO_GATEWAY_TOKEN", "pending-gateway");
-        // 설정 파일·환경 변수에서 한 줄로 들어온 PEM(\n 문자)은 실제 줄바꿈으로 바꿔 보낸다.
-        env.put("MOCO_SESSION_PUBLIC_KEY", renderProps.sessionPublicKey().replace("\\n", "\n"));
+        env.put("MOCO_SESSION_PUBLIC_KEY", Pem.publicKey(renderProps.sessionPublicKey()));
         env.put("MOCO_RELEASE", "container-skeleton-1");
         boolean retry = w.getRenderServiceId() != null;
         try {

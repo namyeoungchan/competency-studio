@@ -11,6 +11,6 @@ dashboard:
 render:
   api-key: test
   owner-id: tea-test
-  session-public-key: "-----BEGIN PUBLIC KEY-----\\nAAAA\\n-----END PUBLIC KEY-----"
+  session-public-key: "-----BEGIN PUBLIC KEY----- AAAA -----END PUBLIC KEY-----"
 workshop:
   tick: PT1000H
