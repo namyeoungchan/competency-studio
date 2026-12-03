@@ -20,7 +20,7 @@ export function actions(status: Status): Action[] {
       return ['provision'];
     case 'READY':
     case 'CLOSED':
-      return ['start'];
+      return ['start', 'provision'];
     case 'STARTING':
     case 'OPEN':
       return ['stop'];

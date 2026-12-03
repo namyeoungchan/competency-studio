@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AppsView } from './features/apps/AppsView';
+import { listApps, type AppVersion } from './features/apps/api';
 import { LoginPage } from './features/auth/LoginPage';
 import { logout, me, type Me } from './features/auth/api';
 import { CreateWorkshopForm } from './features/workshops/CreateWorkshopForm';
@@ -18,6 +20,8 @@ export function App() {
   const [creating, setCreating] = useState(false);
   const [stopping, setStopping] = useState<ws.Workshop | null>(null);
   const [toast, setToast] = useState('');
+  const [view, setView] = useState<'workshops' | 'apps'>('workshops');
+  const [apps, setApps] = useState<AppVersion[]>([]);
 
   useEffect(() => {
     me()
@@ -33,8 +37,9 @@ export function App() {
   }, []);
 
   const refresh = useCallback(async () => {
-    const items = await ws.listWorkshops();
+    const [items, appList] = await Promise.all([ws.listWorkshops(), listApps()]);
     setList(items);
+    setApps(appList);
     setFast(items.some((w) => transitional(w.status)));
     const id = selected ?? items[0]?.id ?? null;
     setSelected(id);
@@ -76,63 +81,83 @@ export function App() {
     <>
       <header className="top">
         <h1>moco 운영 대시보드</h1>
+        <nav className="views" aria-label="보기">
+          <button aria-pressed={view === 'workshops'} onClick={() => setView('workshops')}>
+            워크숍
+          </button>
+          <button aria-pressed={view === 'apps'} onClick={() => setView('apps')}>
+            앱
+          </button>
+        </nav>
         <span className="spacer" />
-        <button className="btn" onClick={() => setCreating(true)}>
-          워크숍 등록
-        </button>
+        {view === 'workshops' && (
+          <button className="btn" onClick={() => setCreating(true)}>
+            워크숍 등록
+          </button>
+        )}
         <span className="sub">{user.email}</span>
         <button className="btn sub" onClick={() => logout().then(() => setUser(null))}>
           로그아웃
         </button>
       </header>
-      <main>
-        <section className="tiles" aria-label="요약">
-          {(['OPEN', 'STARTING', 'READY', 'CLOSED'] as const).map((s) => (
-            <div className="tile" key={s}>
-              <b>{count(s)}</b>
-              <span>{STATUS[s].label}</span>
-            </div>
-          ))}
-        </section>
-        {creating && (
-          <CreateWorkshopForm
-            onCancel={() => setCreating(false)}
-            onSubmit={async (w) => {
-              const created = await ws.createWorkshop(w);
-              setCreating(false);
-              setSelected(created.id);
-              setToast(`${created.title} 등록됨`);
-              await refresh();
-            }}
-          />
-        )}
-        <div className="layout">
-          <section className="card">
-            <WorkshopList
-              workshops={list}
-              selected={selected}
-              busy={busy}
-              onSelect={setSelected}
-              onToggle={(w) =>
-                w.status === 'OPEN' || w.status === 'STARTING'
-                  ? setStopping(w)
-                  : run(w.id, () => ws.start(w.id), `${w.title} 켜기 요청`)
-              }
-            />
+      {view === 'apps' ? (
+        <main>
+          <AppsView onError={fail} onToast={setToast} />
+        </main>
+      ) : (
+        <main>
+          <section className="tiles" aria-label="요약">
+            {(['OPEN', 'STARTING', 'READY', 'CLOSED'] as const).map((s) => (
+              <div className="tile" key={s}>
+                <b>{count(s)}</b>
+                <span>{STATUS[s].label}</span>
+              </div>
+            ))}
           </section>
-          {current && (
-            <WorkshopDetail
-              workshop={current}
-              events={events}
-              busy={busy === current.id}
-              onProvision={() => run(current.id, () => ws.provision(current.id), 'Render 서비스를 만드는 중')}
-              onStart={() => run(current.id, () => ws.start(current.id), '켜기 요청')}
-              onStop={() => setStopping(current)}
-              onAutoSchedule={(v) => run(current.id, () => ws.setAutoSchedule(current.id, v), '자동 일정 변경')}
+          {creating && (
+            <CreateWorkshopForm
+              onCancel={() => setCreating(false)}
+              onSubmit={async (w) => {
+                const created = await ws.createWorkshop(w);
+                setCreating(false);
+                setSelected(created.id);
+                setToast(`${created.title} 등록됨`);
+                await refresh();
+              }}
             />
           )}
-        </div>
-      </main>
+          <div className="layout">
+            <section className="card">
+              <WorkshopList
+                workshops={list}
+                selected={selected}
+                busy={busy}
+                onSelect={setSelected}
+                onToggle={(w) =>
+                  w.status === 'OPEN' || w.status === 'STARTING'
+                    ? setStopping(w)
+                    : run(w.id, () => ws.start(w.id), `${w.title} 켜기 요청`)
+                }
+              />
+            </section>
+            {current && (
+              <WorkshopDetail
+                workshop={current}
+                events={events}
+                apps={apps}
+                busy={busy === current.id}
+                onAssignApp={(appId) =>
+                  run(current.id, () => ws.assignApp(current.id, appId), '앱 지정 — 서버 다시 배포로 반영')
+                }
+                onProvision={() => run(current.id, () => ws.provision(current.id), 'Render 서비스를 만드는 중')}
+                onStart={() => run(current.id, () => ws.start(current.id), '켜기 요청')}
+                onStop={() => setStopping(current)}
+                onAutoSchedule={(v) => run(current.id, () => ws.setAutoSchedule(current.id, v), '자동 일정 변경')}
+              />
+            )}
+          </div>
+        </main>
+      )}
       {stopping && (
         <StopDialog
           workshop={stopping}

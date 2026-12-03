@@ -40,3 +40,22 @@ export async function api<T>(
   }
   return data as T;
 }
+
+/** 파일 업로드 (multipart). CSRF 헤더는 같은 규칙으로 붙인다. */
+export async function upload<T>(path: string, file: File): Promise<T> {
+  const token = csrfToken();
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: token ? { 'X-XSRF-TOKEN': token } : {},
+    body: form,
+  });
+  const data: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = data as { code?: string; message?: string };
+    throw new ApiError(res.status, e.code ?? 'error', e.message ?? res.statusText);
+  }
+  return data as T;
+}

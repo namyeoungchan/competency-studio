@@ -1,5 +1,8 @@
 package com.moco.dashboard.workshop.application;
 
+import com.moco.dashboard.app.domain.AppStatus;
+import com.moco.dashboard.app.domain.AppVersion;
+import com.moco.dashboard.app.infrastructure.AppVersionRepository;
 import com.moco.dashboard.render.Pem;
 import com.moco.dashboard.render.RenderClient;
 import com.moco.dashboard.render.RenderException;
@@ -33,15 +36,17 @@ public class WorkshopService {
 
     private final WorkshopRepository workshops;
     private final WorkshopEventRepository events;
+    private final AppVersionRepository apps;
     private final RenderClient render;
     private final RenderProperties renderProps;
     private final WorkshopProperties props;
     private final Clock clock;
 
-    public WorkshopService(WorkshopRepository workshops, WorkshopEventRepository events, RenderClient render,
+    public WorkshopService(WorkshopRepository workshops, WorkshopEventRepository events, AppVersionRepository apps, RenderClient render,
                            RenderProperties renderProps, WorkshopProperties props, Clock clock) {
         this.workshops = workshops;
         this.events = events;
+        this.apps = apps;
         this.render = render;
         this.renderProps = renderProps;
         this.props = props;
@@ -113,19 +118,21 @@ public class WorkshopService {
             return w;
         }
         require(w, WorkshopStatus.PROVISIONING);
+        AppVersion app = w.getAppVersionId() == null ? null : apps.findById(w.getAppVersionId()).orElse(null);
+        String rootDir = app == null ? renderProps.appRootDir() : app.getRepoPath();
         Map<String, String> env = new LinkedHashMap<>();
         env.put("WORKSHOP_ID", w.getId());
-        env.put("APP_ID", "container-skeleton");
+        env.put("APP_ID", app == null ? "container-skeleton" : app.getAppId());
         env.put("MOCO_GATEWAY_URL", renderProps.gatewayUrl());
         env.put("MOCO_GATEWAY_TOKEN", "pending-gateway");
         env.put("MOCO_SESSION_PUBLIC_KEY", Pem.publicKey(renderProps.sessionPublicKey()));
-        env.put("MOCO_RELEASE", "container-skeleton-1");
+        env.put("MOCO_RELEASE", app == null ? "container-skeleton-1" : app.getAppId() + "-" + app.getVersion());
         boolean retry = w.getRenderServiceId() != null;
         try {
             if (retry) {
-                render.redeploy(w.getRenderServiceId(), env);
+                render.redeploy(w.getRenderServiceId(), rootDir, env);
             } else {
-                RenderService s = render.createWebService(w.getId(), w.getPlan(), env);
+                RenderService s = render.createWebService(w.getId(), w.getPlan(), rootDir, env);
                 w.attachService(s.id(), s.url(), clock.instant());
             }
         } catch (RenderException e) {
@@ -134,7 +141,23 @@ public class WorkshopService {
         }
         WorkshopStatus from = w.moveTo(WorkshopStatus.PROVISIONING, clock.instant());
         record(w, actor, "provision", from, WorkshopStatus.PROVISIONING, null, key,
-                (retry ? "환경 변수 갱신 후 다시 배포 " : "Render 서비스 생성 ") + w.getRenderServiceId());
+                (retry ? "환경 변수 갱신 후 다시 배포 " : "Render 서비스 생성 ") + w.getRenderServiceId() + " · " + rootDir);
+        return w;
+    }
+
+    /** 승인된 앱 버전을 워크숍에 붙인다. 진행 중에는 바꿀 수 없다(동결). 서버가 이미 있으면 다시 만들기로 반영한다. */
+    @Transactional
+    public Workshop assignApp(String id, Long appVersionId, String actor) {
+        Workshop w = get(id);
+        if (w.getStatus() == WorkshopStatus.OPEN || w.getStatus() == WorkshopStatus.STARTING || w.getStatus() == WorkshopStatus.PROVISIONING) {
+            throw new InvalidStateException("진행 중·전환 중인 워크숍에는 앱을 바꿀 수 없음 (배포 동결)");
+        }
+        AppVersion app = apps.findById(appVersionId).orElseThrow(() -> new NoSuchElementException("앱 버전 " + appVersionId + " 없음"));
+        if (app.getStatus() != AppStatus.APPROVED) {
+            throw new InvalidStateException("승인된 앱 버전만 배포할 수 있음 (지금 " + app.getStatus() + ")");
+        }
+        w.assignApp(app.getId(), clock.instant());
+        record(w, actor, "assign-app", null, null, null, null, app.getAppId() + " v" + app.getVersion() + " 지정 — 서버 만들기로 반영");
         return w;
     }
 

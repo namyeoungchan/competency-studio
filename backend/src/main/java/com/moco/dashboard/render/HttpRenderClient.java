@@ -38,7 +38,7 @@ public class HttpRenderClient implements RenderClient {
     }
 
     @Override
-    public RenderService createWebService(String name, String plan, Map<String, String> env) {
+    public RenderService createWebService(String name, String plan, String rootDir, Map<String, String> env) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("runtime", "docker");
         details.put("plan", plan);
@@ -53,7 +53,7 @@ public class HttpRenderClient implements RenderClient {
         body.put("repo", props.appRepo());
         body.put("branch", props.appBranch());
         body.put("autoDeploy", "no");
-        body.put("rootDir", props.appRootDir());
+        body.put("rootDir", rootDir);
         body.put("envVars", env.entrySet().stream().map(e -> Map.of("key", e.getKey(), "value", e.getValue())).toList());
         body.put("serviceDetails", details);
         Map<String, Object> res = http.post().uri("/services").contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(OBJ);
@@ -61,7 +61,9 @@ public class HttpRenderClient implements RenderClient {
     }
 
     @Override
-    public void redeploy(String serviceId, Map<String, String> env) {
+    public void redeploy(String serviceId, String rootDir, Map<String, String> env) {
+        http.patch().uri("/services/{id}", serviceId).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("rootDir", rootDir)).retrieve().toBodilessEntity();
         http.put().uri("/services/{id}/env-vars", serviceId).contentType(MediaType.APPLICATION_JSON)
                 .body(env.entrySet().stream().map(e -> Map.of("key", e.getKey(), "value", e.getValue())).toList())
                 .retrieve().toBodilessEntity();

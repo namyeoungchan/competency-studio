@@ -14,6 +14,7 @@ export type Workshop = {
   autoSchedule: boolean;
   renderServiceId: string | null;
   renderUrl: string | null;
+  appVersionId: number | null;
   updatedAt: string;
 };
 
@@ -29,7 +30,7 @@ export type WorkshopEvent = {
   result: string;
 };
 
-export type NewWorkshop = Omit<Workshop, 'status' | 'renderServiceId' | 'renderUrl' | 'updatedAt'>;
+export type NewWorkshop = Omit<Workshop, 'status' | 'renderServiceId' | 'renderUrl' | 'appVersionId' | 'updatedAt'>;
 
 const key = () => ({ 'Idempotency-Key': crypto.randomUUID() });
 
@@ -41,4 +42,6 @@ export const provision = (id: string) => api<Workshop>('POST', `/api/workshops/$
 export const start = (id: string) => api<Workshop>('POST', `/api/workshops/${id}/start`, undefined, key());
 export const stop = (id: string, reason: string) =>
   api<Workshop>('POST', `/api/workshops/${id}/stop`, { reason }, key());
+export const assignApp = (id: string, appVersionId: number) =>
+  api<Workshop>('POST', `/api/workshops/${id}/app`, { appVersionId });
 export const workshopEvents = (id: string) => api<WorkshopEvent[]>('GET', `/api/workshops/${id}/events`);

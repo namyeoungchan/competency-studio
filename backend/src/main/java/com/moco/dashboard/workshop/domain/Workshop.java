@@ -28,6 +28,7 @@ public class Workshop {
     private String renderServiceId;
     private String renderUrl;
     private Instant startRequestedAt;
+    private Long appVersionId;
     @Column(updatable = false)
     private Instant createdAt;
     private Instant updatedAt;
@@ -82,6 +83,11 @@ public class Workshop {
         this.updatedAt = now;
     }
 
+    public void assignApp(Long appVersionId, Instant now) {
+        this.appVersionId = appVersionId;
+        this.updatedAt = now;
+    }
+
     public void setAutoSchedule(boolean autoSchedule, Instant now) {
         this.autoSchedule = autoSchedule;
         this.updatedAt = now;
@@ -100,6 +106,7 @@ public class Workshop {
     public String getRenderServiceId() { return renderServiceId; }
     public String getRenderUrl() { return renderUrl; }
     public Instant getStartRequestedAt() { return startRequestedAt; }
+    public Long getAppVersionId() { return appVersionId; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

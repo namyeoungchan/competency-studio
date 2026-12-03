@@ -4,7 +4,7 @@ import { actions, nextAction, transitional } from './status';
 describe('workshop status rules', () => {
   it('allows only valid actions per status', () => {
     expect(actions('DRAFT')).toEqual(['provision']);
-    expect(actions('READY')).toEqual(['start']);
+    expect(actions('READY')).toEqual(['start', 'provision']);
     expect(actions('OPEN')).toEqual(['stop']);
     expect(actions('PROVISIONING')).toEqual([]);
   });

@@ -1,3 +1,4 @@
+import type { AppVersion } from '../apps/api';
 import type { Workshop, WorkshopEvent } from './api';
 import { FLOW, STATUS, actions, nextAction } from './status';
 
@@ -7,7 +8,9 @@ const at = (iso: string) =>
 export function WorkshopDetail(props: {
   workshop: Workshop;
   events: WorkshopEvent[];
+  apps: AppVersion[];
   busy: boolean;
+  onAssignApp: (appVersionId: number) => void;
   onProvision: () => void;
   onStart: () => void;
   onStop: () => void;
@@ -50,6 +53,23 @@ export function WorkshopDetail(props: {
             '—'
           )}
         </dd>
+        <dt>앱</dt>
+        <dd>
+          <select
+            value={w.appVersionId ?? ''}
+            disabled={props.busy || w.status === 'OPEN' || w.status === 'STARTING' || w.status === 'PROVISIONING'}
+            onChange={(e) => e.target.value && props.onAssignApp(Number(e.target.value))}
+          >
+            <option value="">기준 앱 (container-skeleton)</option>
+            {props.apps
+              .filter((a) => a.status === 'APPROVED')
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.appId} v{a.version}
+                </option>
+              ))}
+          </select>
+        </dd>
         <dt>자동 일정</dt>
         <dd>
           <label className="check">
@@ -61,7 +81,7 @@ export function WorkshopDetail(props: {
       <div className="actions">
         {can.includes('provision') && (
           <button className="btn" disabled={props.busy} onClick={props.onProvision}>
-            서버 만들기
+            {w.renderServiceId ? '서버 다시 배포' : '서버 만들기'}
           </button>
         )}
         {can.includes('start') && (

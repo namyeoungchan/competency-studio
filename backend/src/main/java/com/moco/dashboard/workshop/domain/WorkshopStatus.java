@@ -10,10 +10,10 @@ public enum WorkshopStatus {
         return switch (this) {
             case DRAFT -> Set.of(PROVISIONING);
             case PROVISIONING -> Set.of(READY, DRAFT);
-            case READY -> Set.of(STARTING);
+            case READY -> Set.of(STARTING, PROVISIONING);
             case STARTING -> Set.of(OPEN, READY, CLOSED);
             case OPEN -> Set.of(CLOSED);
-            case CLOSED -> Set.of(STARTING);
+            case CLOSED -> Set.of(STARTING, PROVISIONING);
         };
     }
 }

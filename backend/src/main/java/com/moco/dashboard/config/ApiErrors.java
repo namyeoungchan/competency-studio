@@ -41,6 +41,21 @@ public class ApiErrors {
         return body(HttpStatus.CONFLICT, "invalid_state", "다른 요청이 먼저 바꿨음 — 새로고침 후 다시 시도");
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<Map<String, String>> tooLarge(Exception e) {
+        return body(HttpStatus.PAYLOAD_TOO_LARGE, "too_large", "zip은 50MB 이하");
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    ResponseEntity<Map<String, String>> notReady(IllegalStateException e) {
+        return body(HttpStatus.SERVICE_UNAVAILABLE, "not_configured", e.getMessage());
+    }
+
+    @ExceptionHandler(org.springframework.web.client.RestClientResponseException.class)
+    ResponseEntity<Map<String, String>> upstream(org.springframework.web.client.RestClientResponseException e) {
+        return body(HttpStatus.BAD_GATEWAY, "upstream_failed", "외부 API 응답 " + e.getStatusCode().value());
+    }
+
     @ExceptionHandler(RenderException.class)
     ResponseEntity<Map<String, String>> render(RenderException e) {
         String code = e.status() == 402 ? "render_payment_required" : e.status() == 403 ? "render_forbidden" : "render_failed";

@@ -69,6 +69,14 @@ public class WorkshopController {
         return WorkshopView.of(service.stop(id, who.getName(), req.reason(), key));
     }
 
+    record AssignApp(@jakarta.validation.constraints.NotNull Long appVersionId) {
+    }
+
+    @PostMapping("/workshops/{id}/app")
+    public WorkshopView assignApp(@PathVariable String id, @Valid @RequestBody AssignApp req, Principal who) {
+        return WorkshopView.of(service.assignApp(id, req.appVersionId(), who.getName()));
+    }
+
     @GetMapping("/workshops/{id}/events")
     public List<EventView> events(@PathVariable String id) {
         return service.events(id).stream().map(EventView::of).toList();

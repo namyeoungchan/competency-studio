@@ -15,6 +15,8 @@ Usage: python3 scripts/render_ops.py <command> [args]
   create-dashboard <owner-id> <repo-url> [--plan=free|starter] --yes
                                   create the operations dashboard service (deploy/dashboard/Dockerfile). Secrets come from
                                   ~/.config/moco/{render,dashboard,dashboard-db}.env and are never printed
+  set-env <service-id> <KEY> <env-file> --yes
+                                  set one env var on a service from KEY=value in env-file (value never printed)
   create-postgres <owner-id> <name> [--plan=free] --yes
                                   create a Render Postgres for the dashboard
   postgres-env <postgres-id> <out-file>
@@ -175,6 +177,13 @@ def main():
         code, data = call("POST", "/services", body)
         print(code, json.dumps(summary(data.get("service", data)) if code in (200, 201) else data, ensure_ascii=False, indent=1))
         print("환경 변수:", ", ".join(sorted(env)), "(값은 출력하지 않음)")
+    elif cmd == "set-env":
+        need_yes()
+        sid, key, env_file = args[:3]
+        values = dict(l.split("=", 1) for l in Path(env_file).expanduser().read_text().splitlines() if "=" in l)
+        value = values[key].strip().strip("'\"")
+        code, data = call("PUT", f"/services/{sid}/env-vars/{key}", {"value": value})
+        print(code, key, "설정됨 (값은 출력하지 않음)" if code in (200, 201) else data)
     elif cmd == "create-postgres":
         need_yes()
         body = {"name": args[1], "ownerId": args[0], "plan": plan if plan != "starter" else "free", "region": "singapore", "version": "16"}

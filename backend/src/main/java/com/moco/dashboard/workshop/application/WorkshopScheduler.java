@@ -1,5 +1,6 @@
 package com.moco.dashboard.workshop.application;
 
+import com.moco.dashboard.app.application.AppService;
 import com.moco.dashboard.workshop.domain.WorkshopStatus;
 import com.moco.dashboard.workshop.infrastructure.WorkshopRepository;
 import java.util.EnumSet;
@@ -15,10 +16,12 @@ public class WorkshopScheduler {
     private static final Logger LOG = LoggerFactory.getLogger(WorkshopScheduler.class);
     private final WorkshopRepository workshops;
     private final WorkshopService service;
+    private final AppService apps;
 
-    public WorkshopScheduler(WorkshopRepository workshops, WorkshopService service) {
+    public WorkshopScheduler(WorkshopRepository workshops, WorkshopService service, AppService apps) {
         this.workshops = workshops;
         this.service = service;
+        this.apps = apps;
     }
 
     @Scheduled(fixedDelayString = "${workshop.tick:PT1M}", initialDelayString = "PT20S")
@@ -29,6 +32,13 @@ public class WorkshopScheduler {
                 service.tick(w.getId());
             } catch (RuntimeException e) {
                 LOG.warn("tick {} 실패: {}", w.getId(), e.getMessage());
+            }
+        }
+        for (Long id : apps.pendingBuilds()) {
+            try {
+                apps.tick(id);
+            } catch (RuntimeException e) {
+                LOG.warn("앱 빌드 확인 {} 실패: {}", id, e.getMessage());
             }
         }
     }

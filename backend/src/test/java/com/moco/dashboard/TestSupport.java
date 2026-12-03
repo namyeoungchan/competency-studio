@@ -43,15 +43,16 @@ public class TestSupport {
             }
         }
 
-        @Override public RenderService createWebService(String name, String plan, Map<String, String> env) {
+        @Override public RenderService createWebService(String name, String plan, String rootDir, Map<String, String> env) {
             maybeFail();
-            calls.add("create " + name + " " + plan + " " + env.get("WORKSHOP_ID"));
+            calls.add("create " + name + " " + plan + " " + env.get("WORKSHOP_ID") + (rootDir.startsWith("workshop-apps/container-skeleton") ? "" : " " + rootDir));
             return new RenderService("srv-" + name, name, "not_suspended", "https://" + name + ".onrender.com", plan);
         }
 
-        @Override public void redeploy(String id, Map<String, String> env) {
+        @Override public void redeploy(String id, String rootDir, Map<String, String> env) {
             maybeFail();
-            calls.add("redeploy " + id + " key-lines=" + env.get("MOCO_SESSION_PUBLIC_KEY").lines().count());
+            calls.add("redeploy " + id + " key-lines=" + env.get("MOCO_SESSION_PUBLIC_KEY").lines().count()
+                    + (rootDir.startsWith("workshop-apps/container-skeleton") ? "" : " " + rootDir + " " + env.get("APP_ID")));
         }
 
         @Override public RenderService get(String id) { return new RenderService(id, id, "suspended", null, "free"); }
@@ -65,6 +66,26 @@ public class TestSupport {
         @Override public void resume(String id) { maybeFail(); calls.add("resume " + id); }
 
         @Override public boolean healthy(String url) { return healthy; }
+    }
+
+    public static class FakeGitHub implements com.moco.dashboard.github.GitHubClient {
+        public final List<String> commits = new ArrayList<>();
+        public Run run;
+
+        @Override public boolean exists(String path) { return commits.stream().anyMatch(c -> c.startsWith(path.replace("/moco.json", "") + " ")); }
+
+        @Override public String commit(String prefix, Map<String, byte[]> files, String message) {
+            commits.add(prefix + " " + files.keySet().stream().sorted().toList());
+            return "abc1234def5678";
+        }
+
+        @Override public Run buildRun(String sha) { return run; }
+    }
+
+    @Bean
+    @Primary
+    public FakeGitHub fakeGitHub() {
+        return new FakeGitHub();
     }
 
     @Bean

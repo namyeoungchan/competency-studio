@@ -14,6 +14,10 @@ spring:
     url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:5432/moco}
     username: ${JDBC_DATABASE_USERNAME:moco}
     password: ${JDBC_DATABASE_PASSWORD:}
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 55MB
   jpa:
     open-in-view: false
     hibernate:
@@ -38,6 +42,12 @@ render:
   session-public-key: "${MOCO_SESSION_PUBLIC_KEY:-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAf+VFvYWRzqBysV5kJMU2YVDetUmdBdNrhqkKSrezN98=
 -----END PUBLIC KEY-----}"
+github:
+  api-base: https://api.github.com
+  token: ${GITHUB_TOKEN:}
+  repo: ${GITHUB_REPO:namyeoungchan/competency-studio}
+  branch: main
+  build-workflow: app-build.yml
 workshop:
   start-lead: PT24H
   stop-grace: PT1H
