@@ -49,6 +49,11 @@ public class TestSupport {
             return new RenderService("srv-" + name, name, "not_suspended", "https://" + name + ".onrender.com", plan);
         }
 
+        @Override public void redeploy(String id, Map<String, String> env) {
+            maybeFail();
+            calls.add("redeploy " + id + " key-lines=" + env.get("MOCO_SESSION_PUBLIC_KEY").lines().count());
+        }
+
         @Override public RenderService get(String id) { return new RenderService(id, id, "suspended", null, "free"); }
 
         @Override public List<RenderService> list() { return List.of(); }

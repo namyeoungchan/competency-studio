@@ -117,6 +117,19 @@ class WorkshopServiceTest {
     }
 
     @Test
+    @DisplayName("첫 배포 실패 뒤 다시 만들면 같은 서비스를 다시 배포하고, PEM 줄바꿈을 살림")
+    void retryAfterFailedFirstDeployRedeploys() {
+        create("ws-f", false);
+        service.provision("ws-f", "ops", null);
+        render.deploy = "update_failed";
+        service.tick("ws-f");
+        assertThat(service.get("ws-f").getStatus()).isEqualTo(WorkshopStatus.DRAFT);
+        service.provision("ws-f", "ops", null);
+        assertThat(service.get("ws-f").getStatus()).isEqualTo(WorkshopStatus.PROVISIONING);
+        assertThat(render.calls).containsExactly("create ws-f free ws-f", "redeploy srv-ws-f key-lines=3");
+    }
+
+    @Test
     @DisplayName("health 시간 초과면 끄고 대기로")
     void healthTimeoutReturnsToReady() {
         create("ws-e", false);

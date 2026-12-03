@@ -101,7 +101,10 @@ public class WorkshopService {
         return w;
     }
 
-    /** draft → provisioning: Render 서비스를 만든다. 첫 배포가 끝나면 스케줄러가 끄고 ready로 바꾼다. */
+    /**
+     * draft → provisioning: Render 서비스를 만든다. 첫 배포가 끝나면 스케줄러가 끄고 ready로 바꾼다.
+     * 이전 첫 배포가 실패해 서비스가 이미 있으면 새로 만들지 않고 환경 변수를 고쳐 다시 배포한다.
+     */
     @Transactional(noRollbackFor = RenderException.class)
     public Workshop provision(String id, String actor, String key) {
         Workshop w = get(id);
@@ -114,17 +117,24 @@ public class WorkshopService {
         env.put("APP_ID", "container-skeleton");
         env.put("MOCO_GATEWAY_URL", renderProps.gatewayUrl());
         env.put("MOCO_GATEWAY_TOKEN", "pending-gateway");
-        env.put("MOCO_SESSION_PUBLIC_KEY", renderProps.sessionPublicKey());
+        // 설정 파일·환경 변수에서 한 줄로 들어온 PEM(\n 문자)은 실제 줄바꿈으로 바꿔 보낸다.
+        env.put("MOCO_SESSION_PUBLIC_KEY", renderProps.sessionPublicKey().replace("\\n", "\n"));
         env.put("MOCO_RELEASE", "container-skeleton-1");
+        boolean retry = w.getRenderServiceId() != null;
         try {
-            RenderService s = render.createWebService(w.getId(), w.getPlan(), env);
-            w.attachService(s.id(), s.url(), clock.instant());
+            if (retry) {
+                render.redeploy(w.getRenderServiceId(), env);
+            } else {
+                RenderService s = render.createWebService(w.getId(), w.getPlan(), env);
+                w.attachService(s.id(), s.url(), clock.instant());
+            }
         } catch (RenderException e) {
             record(w, actor, "provision", w.getStatus(), w.getStatus(), null, key, "Render 서비스 생성 실패 " + e.status() + ": " + e.getMessage());
             throw e;
         }
         WorkshopStatus from = w.moveTo(WorkshopStatus.PROVISIONING, clock.instant());
-        record(w, actor, "provision", from, WorkshopStatus.PROVISIONING, null, key, "Render 서비스 생성 " + w.getRenderServiceId());
+        record(w, actor, "provision", from, WorkshopStatus.PROVISIONING, null, key,
+                (retry ? "환경 변수 갱신 후 다시 배포 " : "Render 서비스 생성 ") + w.getRenderServiceId());
         return w;
     }
 

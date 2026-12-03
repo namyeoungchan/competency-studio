@@ -61,6 +61,15 @@ public class HttpRenderClient implements RenderClient {
     }
 
     @Override
+    public void redeploy(String serviceId, Map<String, String> env) {
+        http.put().uri("/services/{id}/env-vars", serviceId).contentType(MediaType.APPLICATION_JSON)
+                .body(env.entrySet().stream().map(e -> Map.of("key", e.getKey(), "value", e.getValue())).toList())
+                .retrieve().toBodilessEntity();
+        http.post().uri("/services/{id}/deploys", serviceId).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("clearCache", "do_not_clear")).retrieve().toBodilessEntity();
+    }
+
+    @Override
     public RenderService get(String serviceId) {
         return toService(http.get().uri("/services/{id}", serviceId).retrieve().body(OBJ));
     }
