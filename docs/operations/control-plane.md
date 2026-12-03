@@ -56,6 +56,19 @@ draft → ready → starting → open → closing → closed → settled → arc
 
 워크숍 서버 환경 변수: `WORKSHOP_ID`, `DATABASE_URL`(이 워크숍 전용 DB 역할), `ANTHROPIC_API_KEY`(고객사별 키), `APP_ORIGIN`, `RELEASE`. 워크숍 서버에는 Render API 키를 주지 않는다.
 
+### 실측 (2026-12-03, `scripts/render_ops.py`)
+
+| 항목 | 결과 |
+|---|---|
+| 서비스 생성 `POST /v1/services` | 201. 공개 레포 + `rootDir` + `runtime: docker` + `envVars`(여러 줄 공개키 포함)로 생성됨 |
+| 첫 빌드~live | 37초 (기준 컨테이너 앱, Free, 싱가포르) |
+| suspend → 상태 반영 | 202, 즉시 `suspended` |
+| resume → 주소 응답 | 202, 요청부터 HTTP 200까지 16초 |
+| 권한 | API 키에 `services.read_write` 범위가 있어야 생성 가능 (읽기 전용 키는 403 `insufficient_token_scope`) |
+| 결제 | 유료 사양(starter 이상)은 결제 수단이 등록되어 있어야 함 (402) |
+
+Free 사양 측정값이다. 유료 사양에서 다시 재고, health check 대기 상한(지금 10분)은 실측값에 여유를 둔 값으로 정한다. 레포가 비공개면 Render에 GitHub 연결이나 레지스트리 자격 증명이 필요하다.
+
 ## 데이터 모델 (Postgres)
 
 | 테이블 | 주요 열 |

@@ -8,6 +8,10 @@ Usage: python3 scripts/render_ops.py <command> [args]
   resume <service-id> --yes       resume, then poll until running and the URL answers
   cycle <service-id> --yes        suspend → resume, and print how long each step took
   create-test <owner-id> --yes    create a small test web service from a public image
+  create-repo <owner-id> <repo-url> <root-dir> <env-file> [--plan=free|starter] --yes
+                                  create a test web service that Render builds from a public repo's Dockerfile
+                                  (env-file: KEY=VALUE lines, test values only)
+  deploys <service-id>            recent deploys and their status (read-only)
   delete <service-id> --yes       delete a service (only names starting with moco-test-)
 
 The API key is read from RENDER_API_KEY or ~/.config/moco/render.env (RENDER_API_KEY=...).
@@ -97,7 +101,8 @@ def answers(url, limit=600):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__.strip())
-    cmd, args = sys.argv[1], [a for a in sys.argv[2:] if a != "--yes"]
+    cmd, args = sys.argv[1], [a for a in sys.argv[2:] if a != "--yes" and not a.startswith("--plan=")]
+    plan = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--plan=")), "starter")
     if cmd == "owners":
         code, data = call("GET", "/owners?limit=20")
         print(code, json.dumps([{"id": o["owner"]["id"], "name": o["owner"].get("name"), "type": o["owner"].get("type")} for o in data or []] if code == 200 else data, ensure_ascii=False, indent=1))
@@ -131,6 +136,20 @@ def main():
                 "serviceDetails": {"runtime": "image", "plan": "starter", "region": "singapore", "numInstances": 1}}
         code, data = call("POST", "/services", body)
         print(code, json.dumps(summary(data.get("service", data)) if code in (200, 201) else data, ensure_ascii=False, indent=1))
+    elif cmd == "create-repo":
+        need_yes()
+        owner, repo, root, env_file = args[:4]
+        env = [{"key": k, "value": v.replace("\\n", "\n")} for k, v in (l.split("=", 1) for l in Path(env_file).read_text().splitlines() if "=" in l and not l.startswith("#"))]
+        name = f"{TEST_PREFIX}{time.strftime('%m%d%H%M')}"
+        body = {"type": "web_service", "name": name, "ownerId": owner, "repo": repo, "branch": "main", "autoDeploy": "no",
+                "rootDir": root, "envVars": env,
+                "serviceDetails": {"runtime": "docker", "plan": plan, "region": "singapore", "numInstances": 1,
+                                   "healthCheckPath": "/healthz", "envSpecificDetails": {"dockerfilePath": "./Dockerfile", "dockerContext": "."}}}
+        code, data = call("POST", "/services", body)
+        print(code, json.dumps(summary(data.get("service", data)) if code in (200, 201) else data, ensure_ascii=False, indent=1))
+    elif cmd == "deploys":
+        code, data = call("GET", f"/services/{args[0]}/deploys?limit=5")
+        print(code, json.dumps([{k: x["deploy"].get(k) for k in ("id", "status", "createdAt", "finishedAt")} for x in data or []] if code == 200 else data, ensure_ascii=False, indent=1))
     elif cmd == "delete":
         need_yes()
         s = service(args[0])
