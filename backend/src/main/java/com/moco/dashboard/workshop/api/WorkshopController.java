@@ -1,0 +1,87 @@
+package com.moco.dashboard.workshop.api;
+
+import com.moco.dashboard.render.RenderClient;
+import com.moco.dashboard.render.RenderService;
+import com.moco.dashboard.workshop.application.WorkshopService;
+import jakarta.validation.Valid;
+import java.security.Principal;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 요청 검증과 HTTP 변환만 맡는다. 상태 전환 규칙은 WorkshopService. */
+@RestController
+@RequestMapping("/api")
+public class WorkshopController {
+
+    private final WorkshopService service;
+    private final RenderClient render;
+
+    public WorkshopController(WorkshopService service, RenderClient render) {
+        this.service = service;
+        this.render = render;
+    }
+
+    @GetMapping("/workshops")
+    public List<WorkshopView> list() {
+        return service.list().stream().map(WorkshopView::of).toList();
+    }
+
+    @PostMapping("/workshops")
+    @ResponseStatus(HttpStatus.CREATED)
+    public WorkshopView create(@Valid @RequestBody WorkshopRequests.Create req, Principal who) {
+        return WorkshopView.of(service.create(req.toCommand(), who.getName()));
+    }
+
+    @GetMapping("/workshops/{id}")
+    public WorkshopView get(@PathVariable String id) {
+        return WorkshopView.of(service.get(id));
+    }
+
+    @PatchMapping("/workshops/{id}")
+    public WorkshopView update(@PathVariable String id, @Valid @RequestBody WorkshopRequests.Update req, Principal who) {
+        return WorkshopView.of(service.update(id, req.toCommand(), who.getName()));
+    }
+
+    @PostMapping("/workshops/{id}/provision")
+    public WorkshopView provision(@PathVariable String id, Principal who,
+                                  @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return WorkshopView.of(service.provision(id, who.getName(), key));
+    }
+
+    @PostMapping("/workshops/{id}/start")
+    public WorkshopView start(@PathVariable String id, Principal who,
+                              @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return WorkshopView.of(service.start(id, who.getName(), key));
+    }
+
+    @PostMapping("/workshops/{id}/stop")
+    public WorkshopView stop(@PathVariable String id, @Valid @RequestBody WorkshopRequests.Stop req, Principal who,
+                             @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return WorkshopView.of(service.stop(id, who.getName(), req.reason(), key));
+    }
+
+    @GetMapping("/workshops/{id}/events")
+    public List<EventView> events(@PathVariable String id) {
+        return service.events(id).stream().map(EventView::of).toList();
+    }
+
+    @GetMapping("/audit")
+    public List<EventView> audit() {
+        return service.audit().stream().map(EventView::of).toList();
+    }
+
+    /** Render 워크스페이스의 실제 서비스 목록 (읽기 전용). */
+    @GetMapping("/render/services")
+    public List<RenderService> renderServices() {
+        return render.list();
+    }
+}

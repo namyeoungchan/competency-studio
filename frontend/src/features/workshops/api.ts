@@ -1,0 +1,44 @@
+import { api } from '../../shared/http';
+import type { Status } from './status';
+
+export type Workshop = {
+  id: string;
+  customer: string;
+  title: string;
+  startAt: string;
+  endAt: string;
+  participantsPlanned: number;
+  budgetKrw: number;
+  plan: string;
+  status: Status;
+  autoSchedule: boolean;
+  renderServiceId: string | null;
+  renderUrl: string | null;
+  updatedAt: string;
+};
+
+export type WorkshopEvent = {
+  id: number;
+  workshopId: string;
+  at: string;
+  actor: string;
+  action: string;
+  fromStatus: string | null;
+  toStatus: string | null;
+  reason: string | null;
+  result: string;
+};
+
+export type NewWorkshop = Omit<Workshop, 'status' | 'renderServiceId' | 'renderUrl' | 'updatedAt'>;
+
+const key = () => ({ 'Idempotency-Key': crypto.randomUUID() });
+
+export const listWorkshops = () => api<Workshop[]>('GET', '/api/workshops');
+export const createWorkshop = (w: NewWorkshop) => api<Workshop>('POST', '/api/workshops', w);
+export const setAutoSchedule = (id: string, autoSchedule: boolean) =>
+  api<Workshop>('PATCH', `/api/workshops/${id}`, { autoSchedule });
+export const provision = (id: string) => api<Workshop>('POST', `/api/workshops/${id}/provision`, undefined, key());
+export const start = (id: string) => api<Workshop>('POST', `/api/workshops/${id}/start`, undefined, key());
+export const stop = (id: string, reason: string) =>
+  api<Workshop>('POST', `/api/workshops/${id}/stop`, { reason }, key());
+export const workshopEvents = (id: string) => api<WorkshopEvent[]>('GET', `/api/workshops/${id}/events`);

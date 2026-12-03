@@ -1,0 +1,45 @@
+server:
+  port: ${PORT:8080}
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        http-only: true
+        same-site: strict
+        secure: ${COOKIE_SECURE:true}
+spring:
+  application:
+    name: moco-dashboard
+  datasource:
+    url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:5432/moco}
+    username: ${JDBC_DATABASE_USERNAME:moco}
+    password: ${JDBC_DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  web:
+    resources:
+      static-locations: ${DASHBOARD_WEB_DIR:file:../frontend/dist/},classpath:/static/
+dashboard:
+  operator:
+    email: ${DASHBOARD_OPERATOR_EMAIL:}
+    password-hash: ${DASHBOARD_OPERATOR_PASSWORD_HASH:}
+render:
+  api-base: https://api.render.com/v1
+  api-key: ${RENDER_API_KEY:}
+  owner-id: ${RENDER_OWNER_ID:}
+  region: singapore
+  app-repo: ${RENDER_APP_REPO:https://github.com/namyeoungchan/competency-studio}
+  app-branch: main
+  app-root-dir: workshop-apps/container-skeleton/1
+  gateway-url: ${MOCO_GATEWAY_URL:https://gateway.invalid}
+  # 테스트용 공개키. 게이트웨이를 붙이면 게이트웨이의 세션 서명 공개키로 바꾼다.
+  session-public-key: "${MOCO_SESSION_PUBLIC_KEY:-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAf+VFvYWRzqBysV5kJMU2YVDetUmdBdNrhqkKSrezN98=
+-----END PUBLIC KEY-----}"
+workshop:
+  start-lead: PT24H
+  stop-grace: PT1H
+  start-timeout: PT5M
+  tick: PT1M
