@@ -67,6 +67,10 @@ public class HttpRenderClient implements RenderClient {
         http.put().uri("/services/{id}/env-vars", serviceId).contentType(MediaType.APPLICATION_JSON)
                 .body(env.entrySet().stream().map(e -> Map.of("key", e.getKey(), "value", e.getValue())).toList())
                 .retrieve().toBodilessEntity();
+        // 꺼진 서비스에는 배포할 수 없다(400 "cannot deploy suspended service"). 켜서 배포하고, 배포가 끝나면 스케줄러가 다시 끈다.
+        if (get(serviceId).isSuspended()) {
+            resume(serviceId);
+        }
         http.post().uri("/services/{id}/deploys", serviceId).contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("clearCache", "do_not_clear")).retrieve().toBodilessEntity();
     }
