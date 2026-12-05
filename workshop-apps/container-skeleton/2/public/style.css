@@ -1,0 +1,11 @@
+:root { --ink: #1B2A2B; --teal: #0F6E6A; --line: #C9DCD8; --soft: #EAF2F0; --bg: #FFFFFF; }
+@media (prefers-color-scheme: dark) { :root { --ink: #E6EFED; --teal: #4DB6AC; --line: #35504D; --soft: #1E2B2B; --bg: #121A1A; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+main { max-width: 760px; margin: 0 auto; padding: 20px 16px; }
+input, textarea { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.btn { font: inherit; border: 1px solid var(--teal); background: var(--teal); color: #fff; border-radius: 6px; padding: 8px 14px; margin-top: 10px; }
+.btn.sub { background: var(--bg); color: var(--teal); }
+.row { display: flex; gap: 8px; }
+#items { padding-left: 18px; }
+#items li { padding: 6px 0; border-bottom: 1px solid var(--line); }

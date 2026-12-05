@@ -1,0 +1,16 @@
+{
+  "id": "container-skeleton",
+  "name": "컨테이너 앱 기본 틀",
+  "version": "2",
+  "type": "container",
+  "static": "public",
+  "health": "/healthz",
+  "plan": "starter",
+  "capabilities": [
+    "ai",
+    "data"
+  ],
+  "ai": {
+    "maxTokens": 1500
+  }
+}
