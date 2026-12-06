@@ -78,14 +78,26 @@ export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; 
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
 
+  // 목록만 새로 고친다. 선택은 사용자가 고른 값을 지키고, 비어 있을 때만 첫 항목을 고른다
+  // (늦게 끝난 새로 고침이 방금 고른 항목을 이전 선택으로 되돌리지 않게).
   const load = useCallback(async () => {
     const list = await listApps();
     setApps(list);
-    const id = selected ?? list[0]?.id ?? null;
-    setSelected(id);
-    if (id !== null) setEvents(await appEvents(id));
-  }, [selected]);
+    setSelected((cur) => (cur !== null && list.some((a) => a.id === cur) ? cur : (list[0]?.id ?? null)));
+  }, []);
   usePolling(load, onError, apps?.some((a) => building(a.status)) ? 10_000 : 60_000);
+
+  // 기록은 선택한 항목 기준으로, 목록이 새로 올 때마다 다시 읽는다. 선택이 바뀌면 이전 응답은 버린다.
+  useEffect(() => {
+    if (selected === null) return;
+    let live = true;
+    appEvents(selected)
+      .then((e) => live && setEvents(e))
+      .catch(onError);
+    return () => {
+      live = false;
+    };
+  }, [selected, apps, onError]);
 
   useEffect(() => {
     reviewItems()

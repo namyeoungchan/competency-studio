@@ -45,10 +45,21 @@ export function App() {
     setList(items);
     setApps(appList);
     setFast(items.some((w) => transitional(w.status)));
-    const id = selected ?? items[0]?.id ?? null;
-    setSelected(id);
-    if (id) setEvents(await ws.workshopEvents(id));
-  }, [selected]);
+    // 선택은 사용자가 고른 값을 지킨다. 늦게 끝난 새로 고침이 선택을 되돌리지 않게 함수형 갱신만 쓴다.
+    setSelected((cur) => (cur && items.some((w) => w.id === cur) ? cur : (items[0]?.id ?? null)));
+  }, []);
+
+  // 기록은 선택한 워크숍 기준으로, 목록이 새로 올 때마다 다시 읽는다. 선택이 바뀌면 이전 응답은 버린다.
+  useEffect(() => {
+    if (!selected) return;
+    let live = true;
+    ws.workshopEvents(selected)
+      .then((e) => live && setEvents(e))
+      .catch(fail);
+    return () => {
+      live = false;
+    };
+  }, [selected, list, fail]);
 
   // 서버를 만들거나 켜는 중이면 5초, 아니면 30초마다 새로 고친다.
   useEffect(() => {
