@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>앱 점검·변환</title>
+<style>
+:root {
+  --bg: #fafafa; --card: #fff; --ink: #18181b; --muted: #71717a; --faint: #a1a1aa; --line: #e4e4e7; --soft: #f4f4f5;
+  --primary: #18181b; --on-primary: #fff;
+  --critical: #dc2626; --critical-bg: #fef2f2; --high: #ea580c; --high-bg: #fff7ed; --medium: #ca8a04; --medium-bg: #fefce8;
+  --low: #0284c7; --low-bg: #f0f9ff; --info: #71717a; --info-bg: #f4f4f5; --good: #059669; --good-bg: #ecfdf5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #09090b; --card: #18181b; --ink: #f4f4f5; --muted: #a1a1aa; --faint: #71717a; --line: #27272a; --soft: #27272a;
+    --primary: #fafafa; --on-primary: #18181b;
+    --critical-bg: rgba(220,38,38,.12); --high-bg: rgba(234,88,12,.12); --medium-bg: rgba(202,138,4,.12); --low-bg: rgba(2,132,199,.12);
+    --info-bg: #27272a; --good-bg: rgba(5,150,105,.12); --critical: #f87171; --high: #fb923c; --medium: #facc15; --low: #38bdf8; --good: #34d399;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, textarea { font: inherit; color: inherit; }
+header { position: sticky; top: 0; z-index: 5; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); }
+.bar { max-width: 1200px; margin: 0 auto; padding: 0 20px; height: 56px; display: flex; align-items: center; gap: 10px; }
+.logo { width: 28px; height: 28px; border-radius: 8px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.bar b { font-size: 14px; }
+.bar .sub { margin-left: auto; color: var(--muted); font-size: 13px; }
+main { max-width: 1200px; margin: 0 auto; padding: 28px 20px 80px; display: grid; gap: 24px; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: start; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .bar .sub { display: none; } }
+h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 17px; margin: 0; letter-spacing: -.01em; }
+h3 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.pad { padding: 20px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.drop { display: flex; gap: 14px; align-items: center; padding: 18px; border: 1.5px dashed var(--line); border-radius: 16px; background: var(--card); cursor: pointer; transition: .15s; }
+.drop:hover, .drop.over { border-color: var(--ink); }
+.drop .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--soft); display: grid; place-items: center; flex: none; }
+.jobs { list-style: none; margin: 12px 0 0; padding: 0; }
+.jobs li button { width: 100%; text-align: left; border: 0; background: none; padding: 12px 14px; border-radius: 12px; cursor: pointer; display: grid; gap: 4px; }
+.jobs li button:hover { background: var(--soft); }
+.jobs li button[aria-current="true"] { background: var(--soft); box-shadow: inset 2px 0 0 var(--ink); }
+.jobs .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dots { display: flex; gap: 6px; font-size: 12px; color: var(--muted); }
+.pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sev-critical { color: var(--critical); background: var(--critical-bg); }
+.sev-high { color: var(--high); background: var(--high-bg); }
+.sev-medium { color: var(--medium); background: var(--medium-bg); }
+.sev-low { color: var(--low); background: var(--low-bg); }
+.sev-info { color: var(--info); background: var(--info-bg); }
+.ok { color: var(--good); background: var(--good-bg); }
+.steps { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 18px 0 4px; }
+.steps div { display: grid; gap: 6px; font-size: 11.5px; color: var(--faint); }
+.steps i { height: 4px; border-radius: 99px; background: var(--line); }
+.steps .done i { background: var(--ink); } .steps .now i { background: var(--good); } .steps .now { color: var(--ink); font-weight: 700; } .steps .fail i { background: var(--critical); }
+@media (max-width: 640px) { .steps div:not(.now) span { display: none; } }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.facts span { background: var(--soft); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; }
+.banner { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: 13.5px; margin-top: 16px; }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: s .8s linear infinite; flex: none; }
+@keyframes s { to { transform: rotate(360deg); } }
+.group { margin-top: 22px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 24px; }
+.find { border-top: 1px solid var(--line); }
+.find:first-of-type { border-top: 0; }
+.find summary { list-style: none; display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 4px; cursor: pointer; }
+.find summary::-webkit-details-marker { display: none; }
+.find input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--ink); }
+.find .t { font-weight: 600; min-width: 0; }
+.find .loc { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.find .body { padding: 0 4px 14px 32px; display: grid; gap: 8px; font-size: 13.5px; }
+.find .ev { font: 12px/1.5 ui-monospace, Menlo, monospace; background: var(--soft); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; }
+.find .fix { padding-left: 10px; border-left: 2px solid var(--good); }
+.tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-weight: 600; cursor: pointer; text-decoration: none; color: var(--ink); }
+.btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost { border-color: transparent; background: none; color: var(--muted); }
+.form { display: grid; gap: 12px; grid-template-columns: 1fr 110px; margin-top: 16px; }
+.form .full { grid-column: 1 / -1; }
+label.f { display: grid; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+label.f input, label.f textarea { width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 9px 12px; font-weight: 400; color: var(--ink); }
+label.f input:focus, label.f textarea:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+.err { color: var(--critical); font-size: 13px; }
+.log { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 1px solid var(--line); display: grid; gap: 10px; }
+.log li { position: relative; font-size: 13.5px; }
+.log li::before { content: ''; position: absolute; left: -20.5px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); box-shadow: 0 0 0 4px var(--card); }
+.log time { display: block; font-size: 12px; color: var(--faint); }
+.done-box { display: grid; gap: 12px; padding: 18px; border-radius: 14px; background: var(--good-bg); margin-top: 18px; }
+.empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="logo">m</span><b>앱 점검·변환</b><span class="sub">로컬 전용 · 업로드한 파일은 이 PC의 .app-intake에만 저장</span></div></header>
+<main>
+  <section>
+    <h1>zip 올리기</h1>
+    <p class="muted small" style="margin:0 0 14px">바이브 코딩한 앱이나 기존 프로젝트를 올리면 보안 문제를 찾고, 고칠 항목을 고르면 스튜디오에 올릴 zip으로 바꿉니다.</p>
+    <label class="drop" id="drop">
+      <input id="file" type="file" accept=".zip,application/zip" class="sr">
+      <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
+      <span><b id="dropTitle">zip 선택 또는 끌어 놓기</b><br><span class="muted small">60MB 이하</span></span>
+    </label>
+    <p class="err" id="uploadErr" role="alert"></p>
+    <h3 style="margin-top:20px">기록</h3>
+    <ul class="jobs" id="jobs"></ul>
+  </section>
+  <section class="card" id="detail"><div class="empty">zip을 올리면 점검 결과가 여기에 나옵니다.</div></section>
+</main>
+<script>
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+const STUDIO = '__STUDIO_URL__';
+const SEV = { critical: '치명', high: '높음', medium: '보통', low: '낮음', info: '참고' };
+const STEPS = [['uploaded', '업로드'], ['scanned', '자동 점검'], ['reviewing', '에이전트 검토'], ['reviewed', '항목 선택'], ['converting', '변환'], ['checking', '규격 검사'], ['done', '완료']];
+const ORDER = { uploaded: 0, scanned: 1, reviewing: 2, reviewed: 3, planned: 4, converting: 4, checking: 5, done: 6, failed: -1 };
+let current = null, job = null, choice = null, form = null;
+
+const api = async (method, path, body, headers = {}) => {
+  const r = await fetch(path, { method, headers: { 'X-Intake-Token': TOKEN, ...headers }, body });
+  const d = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
+  if (!r.ok) throw new Error(d?.error || r.statusText);
+  return d;
+};
+/* 업로드한 파일 내용이 화면에 나오므로 모든 값은 textContent로만 넣는다 */
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v; else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (k === 'text') el.textContent = v; else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return el;
+}
+const time = t => new Date(t * 1000).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+
+async function upload(file) {
+  const err = document.getElementById('uploadErr'); err.textContent = '';
+  if (!file) return;
+  if (!/\.zip$/i.test(file.name)) { err.textContent = 'zip 파일만 올릴 수 있습니다.'; return; }
+  document.getElementById('dropTitle').textContent = '올리고 점검하는 중…';
+  try { const j = await api('POST', '/api/jobs', file, { 'X-Filename': encodeURIComponent(file.name) }); current = j.id; choice = null; form = null; await refresh(); }
+  catch (e) { err.textContent = e.message; }
+  finally { document.getElementById('dropTitle').textContent = 'zip 선택 또는 끌어 놓기'; }
+}
+const drop = document.getElementById('drop');
+document.getElementById('file').addEventListener('change', e => { upload(e.target.files[0]); e.target.value = ''; });
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); upload(e.dataTransfer.files[0]); });
+
+function renderJobs(list) {
+  const ul = document.getElementById('jobs'); ul.replaceChildren();
+  if (!list.length) ul.append(h('li', { class: 'muted small', text: '아직 올린 zip이 없습니다.' }));
+  for (const j of list) {
+    const c = j.counts || {};
+    ul.append(h('li', {}, h('button', { 'aria-current': j.id === current ? 'true' : 'false', onclick: () => { current = j.id; choice = null; form = null; refresh(); } },
+      h('span', { class: 'name', text: j.file }),
+      h('span', { class: 'dots' }, (c.critical || 0) + (c.high || 0) ? h('span', { class: 'pill sev-high', text: `높음 이상 ${(c.critical || 0) + (c.high || 0)}` }) : null,
+        h('span', { text: stageLabel(j.stage) })))));
+  }
+}
+const stageLabel = s => ({ uploaded: '업로드됨', scanned: '점검 완료', reviewing: '에이전트 검토 중', reviewed: '항목 선택 대기', planned: '변환 대기', converting: '변환 중', checking: '규격 검사 중', done: '완료', failed: '실패' }[s] || s);
+
+function renderDetail(v) {
+  const box = document.getElementById('detail');
+  const findings = v.findings || [];
+  if (!choice) choice = new Set(findings.filter(f => f.selected).map(f => f.id));
+  else for (const f of findings) if (f.source === 'agent' && !choice.has(f.id) && !choice.seen?.has(f.id) && f.selected) choice.add(f.id);
+  choice.seen = new Set(findings.map(f => f.id));
+  if (!form) form = { appId: guessId(v.file), version: '1', name: '', notes: '' };
+  const idx = ORDER[v.stage] ?? 0; const failed = v.stage === 'failed';
+  const editable = ['scanned', 'reviewing', 'reviewed', 'failed'].includes(v.stage);
+  const s = v.summary || {};
+  const counts = {}; findings.forEach(f => counts[f.severity] = (counts[f.severity] || 0) + 1);
+
+  const head = h('div', { class: 'pad' },
+    h('div', { style: 'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start' },
+      h('div', {}, h('h2', { text: v.file }), h('p', { class: 'muted small', style: 'margin:4px 0 0', text: `${s.kind || ''} · 파일 ${s.files ?? 0}개 · ${kb(s.bytes || v.size || 0)} · sha256 ${String(v.sha256 || '').slice(0, 10)}` })),
+      h('span', { class: 'pill ' + (failed ? 'sev-critical' : v.stage === 'done' ? 'ok' : 'sev-info'), text: stageLabel(v.stage) })),
+    h('div', { class: 'steps', 'aria-label': '진행 단계' }, STEPS.map(([id, label], i) => h('div', { class: failed && i === 5 ? 'fail' : i < idx ? 'done' : i === idx ? 'now' : '' }, h('i'), h('span', { text: label })))),
+    h('div', { class: 'facts' }, ['critical', 'high', 'medium', 'low', 'info'].filter(k => counts[k]).map(k => h('span', { class: 'sev-' + k, text: `${SEV[k]} ${counts[k]}` })),
+      s.usesAi ? h('span', { text: 'AI 사용' }) : null, s.hasManifest ? h('span', { text: '컨테이너 규격 있음' }) : h('span', { text: '규격 파일 없음' })),
+    v.stage === 'reviewing' ? h('div', { class: 'banner' }, h('span', { class: 'spin' }), '에이전트가 코드를 읽고 있습니다. 항목이 더 추가될 수 있어요.') : null,
+    ['planned', 'converting', 'checking'].includes(v.stage) ? h('div', { class: 'banner' }, h('span', { class: 'spin' }), stageLabel(v.stage) + ' — 진행 기록을 아래에서 볼 수 있어요.') : null,
+    v.stage === 'done' ? h('div', { class: 'done-box' },
+      h('b', { text: `${v.outputs?.at(-1) || ''} 완성` }),
+      h('span', { class: 'small', text: `스튜디오 규격 검사 통과${v.check?.warnings?.length ? ` · 경고 ${v.check.warnings.length}건 (리뷰 때 확인)` : ''}` }),
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+        h('button', { class: 'btn primary', onclick: download }, 'zip 내려받기'),
+        h('a', { class: 'btn', href: STUDIO, target: '_blank', rel: 'noreferrer noopener' }, '스튜디오 앱 탭 열기 ↗')),
+      h('span', { class: 'small muted', text: '스튜디오에 올리면 빌드·취약점 스캔 → 운영자 승인 → 워크숍 배포 순서로 진행됩니다.' })) : null,
+    failed && v.check?.errors?.length ? h('div', { class: 'banner', style: 'background:var(--critical-bg);color:var(--critical);display:grid' }, ...v.check.errors.map(e => h('span', { text: e }))) : null,
+  );
+
+  const list = h('div', { class: 'pad', style: 'padding-top:0' });
+  const toolbar = h('div', { class: 'toolbar' },
+    h('h3', { style: 'margin:0', text: `점검 결과 ${findings.length}건 · 고칠 항목 ${[...choice].filter(id => findings.some(f => f.id === id && f.fixable)).length}개 선택` }),
+    editable ? h('div', { style: 'display:flex;gap:4px' },
+      h('button', { class: 'btn ghost', onclick: () => { findings.filter(f => f.fixable).forEach(f => choice.add(f.id)); renderDetail(v); } }, '모두 선택'),
+      h('button', { class: 'btn ghost', onclick: () => { choice.clear(); renderDetail(v); } }, '모두 해제')) : null);
+  list.append(toolbar);
+  for (const sev of ['critical', 'high', 'medium', 'low', 'info']) {
+    const items = findings.filter(f => f.severity === sev); if (!items.length) continue;
+    const g = h('div', { class: 'group' });
+    for (const f of items) {
+      const cb = h('input', { type: 'checkbox', 'aria-label': f.title + ' 고치기', disabled: !editable || !f.fixable, onclick: e => e.stopPropagation(),
+        onchange: e => { e.target.checked ? choice.add(f.id) : choice.delete(f.id); renderDetail(v); } });
+      cb.checked = choice.has(f.id) && f.fixable;
+      g.append(h('details', { class: 'find' },
+        h('summary', {}, cb, h('span', { class: 'pill sev-' + sev, text: SEV[sev] }),
+          h('span', { class: 't' }, f.title, ' ', f.source === 'agent' ? h('span', { class: 'tag', text: '에이전트' }) : null, !f.fixable ? h('span', { class: 'tag', text: '확인만' }) : null),
+          h('span', { class: 'loc', text: (f.file ? `${f.file}${f.line ? ':' + f.line : ''}` : f.category) + (f.also?.length ? ` 외 ${f.also.length}` : '') })),
+        h('div', { class: 'body' },
+          f.detail ? h('div', { text: f.detail }) : null,
+          f.also?.length ? h('div', { class: 'small muted', text: '같은 문제가 있는 다른 파일: ' + f.also.join(', ') }) : null,
+          f.evidence ? h('div', { class: 'ev', text: f.evidence }) : null,
+          f.fix ? h('div', { class: 'fix' }, h('b', { text: '고칠 방법 ' }), f.fix) : null)));
+    }
+    list.append(g);
+  }
+
+  const err = h('p', { class: 'err', role: 'alert' });
+  const field = (k, label, attrs = {}) => h('label', { class: 'f' + (attrs.full ? ' full' : '') }, label,
+    h(attrs.area ? 'textarea' : 'input', { value: attrs.area ? null : form[k], rows: attrs.area ? 2 : null, placeholder: attrs.placeholder, oninput: e => { form[k] = e.target.value; } }, attrs.area ? form[k] : null));
+  const plan = editable ? h('div', { class: 'pad', style: 'border-top:1px solid var(--line)' },
+    h('h3', { text: '스튜디오 앱 정보' }),
+    h('div', { class: 'form' }, field('appId', '앱 ID', { placeholder: 'my-workshop-app' }), field('version', '버전'),
+      field('name', '이름 (선택)', { full: true }), field('notes', '에이전트에게 전할 말 (선택)', { full: true, area: true, placeholder: '예: 화면 문구는 그대로 두고, 저장은 브라우저에 그대로 둬 주세요' })),
+    err,
+    h('div', { style: 'display:flex;justify-content:flex-end;gap:8px;align-items:center;margin-top:8px' },
+      v.stage === 'reviewing' ? h('span', { class: 'small muted', text: '에이전트 검토가 끝나면 시작할 수 있어요' }) : null,
+      h('button', { class: 'btn primary', disabled: v.stage === 'reviewing', onclick: async () => {
+        try { await api('POST', `/api/jobs/${v.id}/plan`, JSON.stringify({ selected: [...choice], ...form }), { 'Content-Type': 'application/json' }); await refresh(); }
+        catch (e) { err.textContent = e.message; }
+      } }, '선택한 항목으로 변환'))) : null;
+
+  const log = (v.log || []).length ? h('div', { class: 'pad', style: 'border-top:1px solid var(--line)' }, h('h3', { text: '진행 기록' }),
+    h('ol', { class: 'log' }, [...v.log].reverse().map(l => h('li', {}, h('time', { text: time(l.at) }), l.text)))) : null;
+
+  const active = document.activeElement;
+  const keep = active && box.contains(active) && active.tagName !== 'BUTTON' && active.closest('label.f') ? [...box.querySelectorAll('label.f input, label.f textarea')].indexOf(active) : -1;
+  const open = new Set([...box.querySelectorAll('details[open] .t')].map(x => x.firstChild?.textContent));
+  box.replaceChildren(head, list, plan || '', log || '');
+  box.querySelectorAll('details').forEach(d => { if (open.has(d.querySelector('.t')?.firstChild?.textContent)) d.open = true; });
+  if (keep >= 0) { const el = box.querySelectorAll('label.f input, label.f textarea')[keep]; el?.focus(); }
+}
+const guessId = name => (String(name || '').toLowerCase().replace(/\.zip$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '').slice(0, 40) || 'workshop-app');
+async function download() {
+  const r = await fetch(`/api/jobs/${current}/download`, { headers: { 'X-Intake-Token': TOKEN } });
+  if (!r.ok) return;
+  const name = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || 'app.zip';
+  const url = URL.createObjectURL(await r.blob()); const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+let last = '';
+async function refresh() {
+  try {
+    const list = await api('GET', '/api/jobs');
+    if (!current && list[0]) current = list[0].id;
+    renderJobs(list);
+    if (!current) return;
+    const v = await api('GET', `/api/jobs/${current}`);
+    const sig = JSON.stringify([v.stage, v.findings?.length, v.log?.length, v.outputs, v.check]);
+    const typing = document.activeElement?.closest?.('label.f');
+    if (sig !== last || !typing) { if (sig !== last || !document.getElementById('detail').querySelector('.pad')) renderDetail(v); last = sig; }
+  } catch (e) { document.getElementById('uploadErr').textContent = e.message; }
+}
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>
