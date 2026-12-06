@@ -1,0 +1,15 @@
+{
+  "id": "competency-studio-dev-source-20261202",
+  "name": "PSI 역량 스튜디오",
+  "version": "1",
+  "type": "container",
+  "static": "public",
+  "health": "/healthz",
+  "plan": "starter",
+  "capabilities": [
+    "ai"
+  ],
+  "ai": {
+    "maxTokens": 8000
+  }
+}
