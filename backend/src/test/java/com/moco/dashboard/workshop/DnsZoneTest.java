@@ -68,6 +68,16 @@ class DnsZoneTest {
         assertThat(dns.records.get("team-a.psicompass.test").values()).containsExactly("ws-a.onrender.com");
     }
 
+    @Autowired com.moco.dashboard.settings.SettingRepository settings;
+
+    @Test
+    @DisplayName("다른 도메인용으로 저장된 Zone은 쓰지 않음 (기본 도메인을 바꾼 경우)")
+    void savedZoneIsPerDomain() {
+        settings.save(new com.moco.dashboard.settings.Setting("dns.hosted-zone-id:psicompass.com", "ZOLDCOM1", clock.instant(), "자동 탐색"));
+        dns.discoverable = "ZNEWKR1";
+        assertThat(zone.zoneId()).contains("ZNEWKR1");
+    }
+
     @Test
     @DisplayName("자동 탐색 실패는 10분 동안 기억해서 매분 AWS를 부르지 않음")
     void backsOffAfterFailure() {

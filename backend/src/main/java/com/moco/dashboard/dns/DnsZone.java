@@ -15,12 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 기본 도메인의 Route 53 호스팅 영역 ID를 정한다. 순서: 환경 변수(ROUTE53_HOSTED_ZONE_ID) → 화면에서 저장한 값 → 자동 탐색.
  * 자동 탐색은 IAM에 route53:ListHostedZonesByName이 있을 때만 되고, 찾으면 저장해 다음부터는 묻지 않는다.
- * 실패는 10분 동안 기억해 스케줄러가 1분마다 AWS를 부르지 않게 한다.
+ * 실패는 10분 동안 기억해 스케줄러가 1분마다 AWS를 부르지 않게 한다. 저장 값은 기본 도메인별로 두어, 도메인을 바꾸면 이전 Zone을 쓰지 않는다.
  */
 @Service
 public class DnsZone {
 
-    private static final String KEY = "dns.hosted-zone-id";
+    private static final String KEY_PREFIX = "dns.hosted-zone-id:";
     private static final Pattern ZONE = Pattern.compile("Z[A-Z0-9]{5,32}");
     private static final Duration RETRY = Duration.ofMinutes(10);
 
@@ -47,7 +47,7 @@ public class DnsZone {
         if (notBlank(props.hostedZoneId())) {
             return Optional.of(props.hostedZoneId().strip());
         }
-        Optional<String> saved = settings.findById(KEY).map(Setting::getValue);
+        Optional<String> saved = settings.findById(key()).map(Setting::getValue);
         if (saved.isPresent()) {
             return saved;
         }
@@ -59,7 +59,7 @@ public class DnsZone {
             if (found.isEmpty()) {
                 return remember(props.baseDomain() + "의 공개 호스팅 영역을 찾지 못함");
             }
-            settings.save(new Setting(KEY, found.get(), clock.instant(), "자동 탐색"));
+            settings.save(new Setting(key(), found.get(), clock.instant(), "자동 탐색"));
             lastError = null;
             failedAt = null;
             return found;
@@ -84,7 +84,7 @@ public class DnsZone {
         if (!hasDomain) {
             throw new IllegalArgumentException("이 Zone에 " + props.baseDomain() + "이 없음 — Zone ID를 확인");
         }
-        Setting s = settings.findById(KEY).orElseGet(() -> new Setting(KEY, id, clock.instant(), actor));
+        Setting s = settings.findById(key()).orElseGet(() -> new Setting(key(), id, clock.instant(), actor));
         s.set(id, clock.instant(), actor);
         settings.save(s);
         lastError = null;
@@ -97,9 +97,13 @@ public class DnsZone {
         Optional<String> zone = zoneId();
         out.put("ready", zone.isPresent());
         out.put("source", zone.isEmpty() ? null : notBlank(props.hostedZoneId()) ? "env"
-                : settings.findById(KEY).map(Setting::getUpdatedBy).map(by -> "자동 탐색".equals(by) ? "auto" : "saved").orElse("saved"));
+                : settings.findById(key()).map(Setting::getUpdatedBy).map(by -> "자동 탐색".equals(by) ? "auto" : "saved").orElse("saved"));
         out.put("error", zone.isPresent() ? null : lastError);
         return out;
+    }
+
+    private String key() {
+        return KEY_PREFIX + props.baseDomain().toLowerCase(java.util.Locale.ROOT);
     }
 
     private Optional<String> remember(String error) {
