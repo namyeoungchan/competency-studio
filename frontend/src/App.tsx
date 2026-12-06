@@ -197,6 +197,16 @@ export function App() {
                   run(current.id, () => ws.setAutoSchedule(current.id, v), v ? '자동 일정 켬' : '자동 일정 끔'),
                 onError: fail,
                 baseDomain: cfg.baseDomain,
+                onRetryDomain: () => run(current.id, () => ws.retryDomain(current.id), '주소 다시 연결 요청'),
+                onSaveZone: (zoneId) =>
+                  run(
+                    current.id,
+                    () =>
+                      ws
+                        .saveZone(zoneId)
+                        .then((r) => setCfg((c) => ({ ...c, dnsConfigured: r.dns.ready, dns: r.dns }))),
+                    'Zone ID 저장 · 기다리던 주소 연결 중',
+                  ),
                 onSetDomain: (name) =>
                   run(current.id, () => ws.setDomain(current.id, name), name ? '주소 이름 저장됨' : '주소 뗌'),
               }

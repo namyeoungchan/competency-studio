@@ -24,7 +24,15 @@ function Link({ url }: { url: string }) {
 }
 
 /** 참가 주소: <이름>.<기본 도메인>이 연결되면 그 주소를, 아니면 서버 기본 주소를 보여 주고 이름을 바꿀 수 있게 한다. */
-export function AddressRow(p: { w: Workshop; baseDomain: string; busy: boolean; onSave: (name: string) => void }) {
+export function AddressRow(p: {
+  w: Workshop;
+  baseDomain: string;
+  busy: boolean;
+  onSave: (name: string) => void;
+  onRetry: () => void;
+  onSaveZone: (zoneId: string) => void;
+}) {
+  const [zone, setZone] = useState('');
   const { w } = p;
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(w.subdomain ?? '');
@@ -87,7 +95,36 @@ export function AddressRow(p: { w: Workshop; baseDomain: string; busy: boolean; 
               </span>
             </>
           ) : w.domainStatus === 'FAILED' ? (
-            <span className="text-red-600">{w.domainNote || '연결 실패'}</span>
+            <span className="grid gap-2">
+              <span className="text-red-600">{w.domainNote || '연결 실패'}</span>
+              {w.domainNote?.startsWith('DNS 준비 안 됨') ? (
+                <form
+                  className="flex flex-wrap items-center gap-1.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (zone.trim()) p.onSaveZone(zone.trim());
+                  }}
+                >
+                  <input
+                    className={cx(inputClass, 'h-8 w-44 py-0 font-mono text-xs')}
+                    value={zone}
+                    onChange={(e) => setZone(e.target.value)}
+                    placeholder="Z0123456789ABC"
+                    aria-label="Route 53 호스팅 영역 ID"
+                  />
+                  <Button size="sm" variant="primary" disabled={p.busy || !zone.trim()}>
+                    Zone ID 저장
+                  </Button>
+                  <span className="w-full text-zinc-500">
+                    Route 53 → 호스팅 영역 → {p.baseDomain}의 ID. 한 번 넣으면 기다리던 주소가 모두 자동으로 연결됩니다.
+                  </span>
+                </form>
+              ) : (
+                <Button size="sm" className="w-fit" disabled={p.busy} onClick={p.onRetry}>
+                  다시 연결
+                </Button>
+              )}
+            </span>
           ) : (
             <span className="text-zinc-500">{custom.replace('https://', '')} · 서버를 만들면 연결</span>
           )}

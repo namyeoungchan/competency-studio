@@ -2,6 +2,7 @@ package com.moco.dashboard.workshop.application;
 
 import com.moco.dashboard.dns.DnsException;
 import com.moco.dashboard.dns.DnsProperties;
+import com.moco.dashboard.dns.DnsZone;
 import com.moco.dashboard.dns.Route53Client;
 import com.moco.dashboard.render.RenderClient;
 import com.moco.dashboard.render.RenderException;
@@ -31,6 +32,8 @@ public class WorkshopDomains {
     public static final String PENDING = "PENDING";
     public static final String VERIFIED = "VERIFIED";
     public static final String FAILED = "FAILED";
+    /** DNS가 준비되지 않아 실패한 연결. DNS가 준비되면 스케줄러가 다시 연결한다. */
+    public static final String NO_DNS = "DNS 준비 안 됨";
     private static final Pattern NAME = Pattern.compile("[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])");
 
     private final WorkshopRepository workshops;
@@ -38,15 +41,17 @@ public class WorkshopDomains {
     private final RenderClient render;
     private final Route53Client route53;
     private final DnsProperties dns;
+    private final DnsZone zone;
     private final Clock clock;
 
     public WorkshopDomains(WorkshopRepository workshops, WorkshopEventRepository events, RenderClient render, Route53Client route53,
-                           DnsProperties dns, Clock clock) {
+                           DnsProperties dns, DnsZone zone, Clock clock) {
         this.workshops = workshops;
         this.events = events;
         this.render = render;
         this.route53 = route53;
         this.dns = dns;
+        this.zone = zone;
         this.clock = clock;
     }
 
@@ -89,20 +94,21 @@ public class WorkshopDomains {
             return;
         }
         String fqdn = dns.fqdn(w.getSubdomain());
-        if (!dns.configured()) {
-            fail(w, actor, "DNS 설정이 없어 주소를 연결하지 못함 (ROUTE53_HOSTED_ZONE_ID·AWS 키)");
+        java.util.Optional<String> z = zone.zoneId();
+        if (z.isEmpty()) {
+            fail(w, actor, NO_DNS + " — " + zone.status().get("error") + " (준비되면 자동으로 다시 연결)");
             return;
         }
         String target = URI.create(w.getRenderUrl()).getHost();
         try {
-            List<Route53Client.DnsRecord> existing = route53.records(fqdn);
+            List<Route53Client.DnsRecord> existing = route53.records(z.get(), fqdn);
             boolean ours = existing.stream().allMatch(r -> "CNAME".equals(r.type()) && r.values().equals(List.of(target)));
             if (!ours) {
                 fail(w, actor, fqdn + "에 이미 다른 레코드가 있음 (" + existing.get(0).type() + ") — 덮어쓰지 않음, 다른 이름을 고름");
                 return;
             }
             render.addCustomDomain(w.getRenderServiceId(), fqdn);
-            route53.upsertCname(fqdn, target);
+            route53.upsertCname(z.get(), fqdn, target);
             w.domain(PENDING, "인증·인증서 발급 대기", clock.instant());
             record(w, actor, "주소 연결 요청 " + fqdn + " → " + target);
         } catch (RenderException | DnsException e) {
@@ -127,16 +133,46 @@ public class WorkshopDomains {
         }
     }
 
+    /** 실패한 연결을 다시 시도한다 (화면의 "다시 연결"). */
+    @Transactional(noRollbackFor = {RenderException.class, DnsException.class})
+    public Workshop retry(String id, String actor) {
+        Workshop w = workshops.findById(id).orElseThrow(() -> new NoSuchElementException("워크숍 " + id + " 없음"));
+        if (w.getSubdomain() == null || w.getRenderServiceId() == null) {
+            throw new InvalidStateException("주소 이름과 서버가 있어야 연결할 수 있음");
+        }
+        if (!VERIFIED.equals(w.getDomainStatus())) {
+            connect(w, actor);
+        }
+        return w;
+    }
+
+    /** DNS가 준비되지 않아 실패했던 연결을 다시 시도한다. 스케줄러와 Zone 저장 직후에 부른다. */
+    @Transactional(noRollbackFor = {RenderException.class, DnsException.class})
+    public int retryWaiting(String actor) {
+        if (zone.zoneId().isEmpty()) {
+            return 0;
+        }
+        int n = 0;
+        for (Workshop w : workshops.findByDomainStatus(FAILED)) {
+            if (w.getDomainNote() != null && w.getDomainNote().startsWith(NO_DNS) && w.getRenderServiceId() != null) {
+                connect(w, actor);
+                n++;
+            }
+        }
+        return n;
+    }
+
     private void disconnect(Workshop w) {
         String fqdn = dns.fqdn(w.getSubdomain());
         if (w.getRenderServiceId() != null) {
             render.removeCustomDomain(w.getRenderServiceId(), fqdn);
         }
-        if (dns.configured() && w.getRenderUrl() != null) {
+        java.util.Optional<String> z = zone.zoneId();
+        if (z.isPresent() && w.getRenderUrl() != null) {
             String target = URI.create(w.getRenderUrl()).getHost();
-            for (Route53Client.DnsRecord r : route53.records(fqdn)) {
+            for (Route53Client.DnsRecord r : route53.records(z.get(), fqdn)) {
                 if ("CNAME".equals(r.type()) && r.values().equals(List.of(target))) {
-                    route53.delete(r);
+                    route53.delete(z.get(), r);
                 }
             }
         }

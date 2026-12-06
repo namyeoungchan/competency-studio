@@ -44,9 +44,9 @@ public class HttpRoute53Client implements Route53Client {
     }
 
     @Override
-    public List<DnsRecord> records(String name) {
+    public List<DnsRecord> records(String zone, String name) {
         String fqdn = dot(name);
-        String body = send("GET", "/2013-04-01/hostedzone/" + props.hostedZoneId() + "/rrset", "maxitems=20&name=" + enc(fqdn), "");
+        String body = send("GET", "/2013-04-01/hostedzone/" + zone + "/rrset", "maxitems=20&name=" + enc(fqdn), "");
         List<DnsRecord> out = new ArrayList<>();
         Matcher m = RRSET.matcher(body);
         while (m.find()) {
@@ -67,16 +67,30 @@ public class HttpRoute53Client implements Route53Client {
     }
 
     @Override
-    public void upsertCname(String name, String target) {
-        change("UPSERT", new DnsRecord(name, "CNAME", 300, List.of(target)));
+    public void upsertCname(String zone, String name, String target) {
+        change(zone, "UPSERT", new DnsRecord(name, "CNAME", 300, List.of(target)));
     }
 
     @Override
-    public void delete(DnsRecord record) {
-        change("DELETE", record);
+    public void delete(String zone, DnsRecord record) {
+        change(zone, "DELETE", record);
     }
 
-    private void change(String action, DnsRecord r) {
+    @Override
+    public java.util.Optional<String> findZone(String domain) {
+        String body = send("GET", "/2013-04-01/hostedzonesbyname", "dnsname=" + enc(dot(domain)) + "&maxitems=5", "");
+        Matcher m = Pattern.compile("<HostedZone>(.*?)</HostedZone>", Pattern.DOTALL).matcher(body);
+        while (m.find()) {
+            String z = m.group(1);
+            boolean isPrivate = "true".equals(tag(z, "PrivateZone"));
+            if (dot(domain).equalsIgnoreCase(tag(z, "Name")) && !isPrivate) {
+                return java.util.Optional.of(tag(z, "Id").replace("/hostedzone/", ""));
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
+    private void change(String zone, String action, DnsRecord r) {
         StringBuilder values = new StringBuilder();
         for (String v : r.values()) {
             values.append("<ResourceRecord><Value>").append(xml(v)).append("</Value></ResourceRecord>");
@@ -85,12 +99,12 @@ public class HttpRoute53Client implements Route53Client {
                 + "<ChangeBatch><Comment>psi-workshop-dashboard</Comment><Changes><Change><Action>" + action + "</Action><ResourceRecordSet>"
                 + "<Name>" + xml(dot(r.name())) + "</Name><Type>" + r.type() + "</Type><TTL>" + r.ttl() + "</TTL><ResourceRecords>" + values
                 + "</ResourceRecords></ResourceRecordSet></Change></Changes></ChangeBatch></ChangeResourceRecordSetsRequest>";
-        send("POST", "/2013-04-01/hostedzone/" + props.hostedZoneId() + "/rrset", "", body);
+        send("POST", "/2013-04-01/hostedzone/" + zone + "/rrset", "", body);
     }
 
     private String send(String method, String path, String query, String body) {
         if (!props.configured()) {
-            throw new DnsException(0, "DNS 설정(ROUTE53_HOSTED_ZONE_ID·AWS 키)이 없음");
+            throw new DnsException(0, "AWS 키(AWS_ACCESS_KEY_ID·AWS_SECRET_ACCESS_KEY)가 없음");
         }
         String amz = AMZ.format(clock.instant());
         String day = amz.substring(0, 8);

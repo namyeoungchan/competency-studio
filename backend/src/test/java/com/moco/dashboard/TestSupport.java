@@ -82,12 +82,22 @@ public class TestSupport {
     /** 가짜 Route 53: 레코드를 메모리에 둔다. */
     public static class FakeRoute53 implements com.moco.dashboard.dns.Route53Client {
         public final Map<String, DnsRecord> records = new java.util.LinkedHashMap<>();
+        public final List<String> zonesUsed = new ArrayList<>();
+        /** 자동 탐색 결과. null이면 IAM 권한 없음(403)처럼 동작한다. */
+        public String discoverable;
 
-        @Override public List<DnsRecord> records(String name) { DnsRecord r = records.get(name); return r == null ? List.of() : List.of(r); }
+        @Override public List<DnsRecord> records(String zone, String name) { zonesUsed.add(zone); DnsRecord r = records.get(name); return r == null ? List.of() : List.of(r); }
 
-        @Override public void upsertCname(String name, String target) { records.put(name, new DnsRecord(name, "CNAME", 300, List.of(target))); }
+        @Override public void upsertCname(String zone, String name, String target) { zonesUsed.add(zone); records.put(name, new DnsRecord(name, "CNAME", 300, List.of(target))); }
 
-        @Override public void delete(DnsRecord r) { records.remove(r.name()); }
+        @Override public void delete(String zone, DnsRecord r) { records.remove(r.name()); }
+
+        @Override public java.util.Optional<String> findZone(String domain) {
+            if (discoverable == null) {
+                throw new com.moco.dashboard.dns.DnsException(403, "not authorized");
+            }
+            return java.util.Optional.of(discoverable);
+        }
     }
 
     @Bean

@@ -24,6 +24,8 @@ export type DetailProps = {
   onAutoSchedule: (v: boolean) => void;
   onError: (e: unknown) => void;
   onSetDomain: (name: string) => void;
+  onRetryDomain: () => void;
+  onSaveZone: (zoneId: string) => void;
   baseDomain: string;
   onBack: () => void;
 };
@@ -144,6 +146,8 @@ export function WorkshopDetail(p: DetailProps) {
                 baseDomain={p.baseDomain}
                 busy={p.busy}
                 onSave={p.onSetDomain}
+                onRetry={p.onRetryDomain}
+                onSaveZone={p.onSaveZone}
               />
             </Row>
             <Row label="앱" tour="app">

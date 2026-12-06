@@ -27,12 +27,15 @@ public class WorkshopController {
     private final com.moco.dashboard.workshop.application.WorkshopDomains domains;
     private final com.moco.dashboard.dns.DnsProperties dns;
 
+    private final com.moco.dashboard.dns.DnsZone zone;
+
     public WorkshopController(WorkshopService service, RenderClient render, com.moco.dashboard.workshop.application.WorkshopDomains domains,
-                              com.moco.dashboard.dns.DnsProperties dns) {
+                              com.moco.dashboard.dns.DnsProperties dns, com.moco.dashboard.dns.DnsZone zone) {
         this.service = service;
         this.render = render;
         this.domains = domains;
         this.dns = dns;
+        this.zone = zone;
     }
 
     @GetMapping("/workshops")
@@ -94,7 +97,25 @@ public class WorkshopController {
     /** 화면에 필요한 설정 (주소 뒤에 붙는 기본 도메인, DNS 연결 가능 여부). */
     @GetMapping("/settings")
     public java.util.Map<String, Object> settings() {
-        return java.util.Map.of("baseDomain", dns.baseDomain() == null ? "" : dns.baseDomain(), "dnsConfigured", dns.configured());
+        java.util.Map<String, Object> dnsStatus = zone.status();
+        return java.util.Map.of("baseDomain", dns.baseDomain() == null ? "" : dns.baseDomain(),
+                "dnsConfigured", Boolean.TRUE.equals(dnsStatus.get("ready")), "dns", dnsStatus);
+    }
+
+    record ZoneRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 60) String hostedZoneId) {
+    }
+
+    /** Route 53 Zone ID를 화면에서 넣는다. 확인 후 저장하고, DNS를 기다리던 주소를 바로 다시 연결한다. */
+    @org.springframework.web.bind.annotation.PutMapping("/settings/dns")
+    public java.util.Map<String, Object> saveZone(@Valid @RequestBody ZoneRequest req, Principal who) {
+        zone.save(req.hostedZoneId(), who.getName());
+        int retried = domains.retryWaiting(who.getName());
+        return java.util.Map.of("dns", zone.status(), "retried", retried);
+    }
+
+    @PostMapping("/workshops/{id}/domain/retry")
+    public WorkshopView retryDomain(@PathVariable String id, Principal who) {
+        return WorkshopView.of(domains.retry(id, who.getName()));
     }
 
     @GetMapping("/workshops/{id}/events")

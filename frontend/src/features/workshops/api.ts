@@ -59,6 +59,10 @@ export const assignApp = (id: string, appVersionId: number) =>
   api<Workshop>('POST', `/api/workshops/${id}/app`, { appVersionId });
 export const setDomain = (id: string, subdomain: string) =>
   api<Workshop>('PUT', `/api/workshops/${id}/domain`, { subdomain });
-export type Settings = { baseDomain: string; dnsConfigured: boolean };
+export type DnsStatus = { ready: boolean; source: 'env' | 'saved' | 'auto' | null; error: string | null };
+export type Settings = { baseDomain: string; dnsConfigured: boolean; dns?: DnsStatus };
+export const saveZone = (hostedZoneId: string) =>
+  api<{ dns: DnsStatus; retried: number }>('PUT', '/api/settings/dns', { hostedZoneId });
+export const retryDomain = (id: string) => api<Workshop>('POST', `/api/workshops/${id}/domain/retry`);
 export const settings = () => api<Settings>('GET', '/api/settings');
 export const workshopEvents = (id: string) => api<WorkshopEvent[]>('GET', `/api/workshops/${id}/events`);

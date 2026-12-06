@@ -36,6 +36,11 @@ public class WorkshopScheduler {
                 LOG.warn("tick {} 실패: {}", w.getId(), e.getMessage());
             }
         }
+        try {
+            domains.retryWaiting("자동 일정");
+        } catch (RuntimeException e) {
+            LOG.warn("주소 다시 연결 실패: {}", e.getMessage());
+        }
         for (var w : workshops.findByDomainStatus(WorkshopDomains.PENDING)) {
             try {
                 domains.check(w.getId());
