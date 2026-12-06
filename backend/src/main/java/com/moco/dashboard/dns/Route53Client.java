@@ -2,7 +2,7 @@ package com.moco.dashboard.dns;
 
 import java.util.List;
 
-/** 대시보드가 쓰는 Route 53 기능. 이름은 마지막 점 없이 받는다(예: ws-a.psicompass.com). zone은 호스팅 영역 ID(Z…). */
+/** 대시보드가 쓰는 Route 53 기능. 이름은 마지막 점 없이 받는다(예: ws-a.psiassess.co.kr). zone은 호스팅 영역 ID(Z…). */
 public interface Route53Client {
 
     record DnsRecord(String name, String type, long ttl, List<String> values) {

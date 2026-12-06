@@ -63,7 +63,7 @@ gateway:
     "[claude-fable-5-1]": { input: 10, output: 50, cache-read: 0.25, cache-write: 12.5 }
 dns:
   # 워크숍 참가 주소 <이름>.<base-domain>. 키는 이 호스팅 영역의 레코드만 바꿀 수 있는 IAM 사용자 것.
-  base-domain: ${MOCO_BASE_DOMAIN:psicompass.com}
+  base-domain: ${MOCO_BASE_DOMAIN:psiassess.co.kr}
   hosted-zone-id: ${ROUTE53_HOSTED_ZONE_ID:}
   aws-access-key-id: ${AWS_ACCESS_KEY_ID:}
   aws-secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
