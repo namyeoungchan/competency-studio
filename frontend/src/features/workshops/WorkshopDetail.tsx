@@ -30,9 +30,12 @@ export type DetailProps = {
 
 type Tab = 'overview' | 'codes' | 'usage' | 'log';
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, children, tour }: { label: string; children: ReactNode; tour?: string }) {
   return (
-    <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3 py-3 text-sm sm:grid-cols-[112px_minmax(0,1fr)]">
+    <div
+      data-tour={tour}
+      className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3 py-3 text-sm sm:grid-cols-[112px_minmax(0,1fr)]"
+    >
       <dt className="text-zinc-500">{label}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>
@@ -47,7 +50,7 @@ export function WorkshopDetail(p: DetailProps) {
   const frozen = w.status === 'OPEN' || w.status === 'STARTING' || w.status === 'PROVISIONING';
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden" tour="detail">
       <div className="p-5 sm:p-6">
         <Button variant="ghost" size="sm" icon={<ArrowLeftIcon />} onClick={p.onBack} className="-ml-2 mb-3 lg:hidden">
           목록
@@ -61,7 +64,7 @@ export function WorkshopDetail(p: DetailProps) {
               <span className="font-mono text-xs text-zinc-400">{w.id}</span>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2" data-tour="actions">
             {can.includes('provision') && (
               <Button
                 variant={w.status === 'DRAFT' ? 'primary' : 'secondary'}
@@ -89,7 +92,7 @@ export function WorkshopDetail(p: DetailProps) {
             )}
           </div>
         </div>
-        <ol className="mt-6 grid grid-cols-6 gap-1" aria-label="진행 단계">
+        <ol className="mt-6 grid grid-cols-6 gap-1" aria-label="진행 단계" data-tour="progress">
           {FLOW.map((s, i) => (
             <li key={s} className="grid gap-1.5">
               <span
@@ -116,23 +119,25 @@ export function WorkshopDetail(p: DetailProps) {
       </div>
 
       <div className="px-5 sm:px-6">
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: 'overview', label: '개요' },
-            { value: 'codes', label: '참가자' },
-            { value: 'usage', label: 'AI 사용량' },
-            { value: 'log', label: '기록', count: p.events.length },
-          ]}
-        />
+        <div data-tour="tabs">
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: 'overview', label: '개요' },
+              { value: 'codes', label: '참가자' },
+              { value: 'usage', label: 'AI 사용량' },
+              { value: 'log', label: '기록', count: p.events.length },
+            ]}
+          />
+        </div>
       </div>
 
       <div className="p-5 sm:p-6">
         {tab === 'overview' && (
           <dl className="-my-3 divide-y divide-zinc-100 dark:divide-zinc-800">
             <Row label="일정">{range(w.startAt, w.endAt)}</Row>
-            <Row label="참가 주소">
+            <Row label="참가 주소" tour="address">
               <AddressRow
                 key={w.subdomain ?? ''}
                 w={w}
@@ -141,7 +146,7 @@ export function WorkshopDetail(p: DetailProps) {
                 onSave={p.onSetDomain}
               />
             </Row>
-            <Row label="앱">
+            <Row label="앱" tour="app">
               <select
                 value={w.appVersionId ?? ''}
                 disabled={p.busy || frozen}
@@ -159,7 +164,7 @@ export function WorkshopDetail(p: DetailProps) {
                   ))}
               </select>
             </Row>
-            <Row label="자동 일정">
+            <Row label="자동 일정" tour="auto">
               <div className="flex items-center gap-3">
                 <Switch label="자동 일정" checked={w.autoSchedule} disabled={p.busy} onChange={p.onAutoSchedule} />
                 <span className="truncate text-zinc-500">{nextAction(w)}</span>
@@ -168,7 +173,7 @@ export function WorkshopDetail(p: DetailProps) {
             <Row label="인원 · 예산">
               {w.participantsPlanned}명 · {won(w.budgetKrw)}
             </Row>
-            <Row label="서버">
+            <Row label="서버" tour="plan">
               <span className="grid gap-0.5">
                 <span>
                   {planOf(w.plan)?.label ?? w.plan}

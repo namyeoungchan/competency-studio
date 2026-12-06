@@ -9,6 +9,7 @@ RUN npm run build
 FROM eclipse-temurin:21-jdk-alpine@sha256:c07bb82e004a166b5d3d63b84ad70e2e822f228505e2e0c0b8dfdc2890d22f13 AS api
 WORKDIR /src/backend
 COPY policy /src/policy
+COPY .agents/skills/convert-workshop-app /src/.agents/skills/convert-workshop-app
 COPY backend ./
 RUN ./gradlew --no-daemon bootJar -x test -x checkstyleMain -x checkstyleTest
 

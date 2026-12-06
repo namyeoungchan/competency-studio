@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppsView } from './features/apps/AppsView';
 import { listApps, type AppVersion } from './features/apps/api';
 import { LoginPage, Logo } from './features/auth/LoginPage';
+import { GuidePage } from './features/guide/GuidePage';
+import { firstVisit, startTour, type TourKind } from './features/guide/tour';
 import { logout, me, type Me } from './features/auth/api';
 import { CreateWorkshop } from './features/workshops/CreateWorkshop';
 import { StopModal } from './features/workshops/StopModal';
@@ -9,10 +11,10 @@ import { WorkshopsView } from './features/workshops/WorkshopsView';
 import * as ws from './features/workshops/api';
 import { transitional } from './features/workshops/status';
 import { ApiError } from './shared/http';
-import { LogoutIcon } from './shared/icons';
+import { HelpIcon, LogoutIcon } from './shared/icons';
 import { Button, Segmented, Spinner, Toast, type ToastMessage } from './shared/ui';
 
-type View = 'workshops' | 'apps';
+type View = 'workshops' | 'apps' | 'guide';
 
 export function App() {
   const [user, setUser] = useState<Me | null | undefined>(undefined);
@@ -81,6 +83,21 @@ export function App() {
     };
   }, [user, fast, refresh, fail]);
 
+  // 다른 화면의 안내면 먼저 그 화면으로 옮긴 뒤 그려질 때까지 잠깐 기다린다.
+  function tour(kind: TourKind) {
+    setView(kind);
+    setTimeout(() => startTour(kind), 450);
+  }
+
+  // 처음 들어온 운영자에게 워크숍 화면 안내를 한 번 보여 준다.
+  useEffect(() => {
+    if (!user) return;
+    const t = setTimeout(() => {
+      if (firstVisit()) startTour('workshops');
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [user]);
+
   async function run(id: string, action: () => Promise<unknown>, done: string) {
     setBusy(id);
     try {
@@ -113,17 +130,29 @@ export function App() {
             <Logo />
             <span className="hidden text-sm font-semibold sm:inline">PSI 워크숍 대시보드</span>
           </div>
-          <Segmented
-            label="보기"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'workshops', label: '워크숍' },
-              { value: 'apps', label: '앱' },
-            ]}
-          />
+          <div data-tour="nav">
+            <Segmented
+              label="보기"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'workshops', label: '워크숍' },
+                { value: 'apps', label: '앱' },
+                { value: 'guide', label: '가이드' },
+              ]}
+            />
+          </div>
           <div className="ml-auto flex items-center gap-1">
             <span className="hidden max-w-48 truncate text-[13px] text-zinc-500 md:inline">{user.email}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="화면 안내"
+              title="화면 안내"
+              data-tour="help"
+              icon={<HelpIcon />}
+              onClick={() => tour(view === 'apps' ? 'apps' : 'workshops')}
+            />
             <Button
               variant="ghost"
               size="sm"
@@ -137,7 +166,9 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-        {view === 'apps' ? (
+        {view === 'guide' ? (
+          <GuidePage onTour={tour} onError={fail} />
+        ) : view === 'apps' ? (
           <AppsView onError={fail} onToast={notify} />
         ) : (
           <WorkshopsView

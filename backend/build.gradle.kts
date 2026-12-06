@@ -40,3 +40,17 @@ checkstyle {
 }
 
 tasks.test { useJUnitPlatform() }
+
+// 운영자가 대시보드에서 내려받는 convert-workshop-app 스킬 묶음 (레포의 스킬 폴더를 그대로 zip)
+val skillZip by tasks.registering(Zip::class) {
+    from(rootDir.resolve("../.agents/skills/convert-workshop-app")) {
+        into("convert-workshop-app")
+        exclude("**/__pycache__/**", "**/node_modules/**", "**/.DS_Store")
+    }
+    archiveFileName.set("convert-workshop-app.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("generated/skill/skills"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+sourceSets.main { resources.srcDir(layout.buildDirectory.dir("generated/skill")) }
+tasks.processResources { dependsOn(skillZip) }

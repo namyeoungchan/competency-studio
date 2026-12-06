@@ -44,12 +44,12 @@ export function WorkshopsView(props: {
       <section className="grid gap-4">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-semibold tracking-tight">워크숍</h1>
-          <Button variant="primary" icon={<PlusIcon />} onClick={props.onCreate}>
+          <Button variant="primary" icon={<PlusIcon />} onClick={props.onCreate} data-tour="new">
             새 워크숍
           </Button>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="-mx-1 flex gap-1 overflow-x-auto px-1">
+          <div className="-mx-1 flex gap-1 overflow-x-auto px-1" data-tour="filters">
             {FILTERS.map((f) => {
               const n = props.workshops.filter((w) => f.match(w.status)).length;
               return (
@@ -71,7 +71,7 @@ export function WorkshopsView(props: {
               );
             })}
           </div>
-          <div className="relative sm:ml-auto sm:w-52">
+          <div className="relative sm:ml-auto sm:w-52" data-tour="search">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400" />
             <input
               type="search"
@@ -83,7 +83,7 @@ export function WorkshopsView(props: {
             />
           </div>
         </div>
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden" tour="list">
           {!props.workshops.length ? (
             <Empty title="워크숍이 없습니다">
               <Button variant="primary" size="sm" icon={<PlusIcon />} onClick={props.onCreate} className="mt-2">
@@ -94,7 +94,7 @@ export function WorkshopsView(props: {
             <Empty title="조건에 맞는 워크숍이 없습니다" />
           ) : (
             <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {shown.map((w) => {
+              {shown.map((w, i) => {
                 const can = actions(w.status);
                 const on = w.status === 'OPEN' || w.status === 'STARTING';
                 const moving = w.status === 'PROVISIONING' || w.status === 'STARTING' || props.busy === w.id;
@@ -136,13 +136,15 @@ export function WorkshopsView(props: {
                       <div className="hidden sm:block">
                         <StatusBadge status={w.status} />
                       </div>
-                      <Switch
-                        label={`${w.title} 서버 ${on ? '끄기' : '켜기'}`}
-                        checked={on}
-                        busy={moving}
-                        disabled={!(can.includes('start') || can.includes('stop')) || props.busy === w.id}
-                        onChange={() => props.onToggle(w)}
-                      />
+                      <span data-tour={i === 0 ? 'switch' : undefined} className="flex">
+                        <Switch
+                          label={`${w.title} 서버 ${on ? '끄기' : '켜기'}`}
+                          checked={on}
+                          busy={moving}
+                          disabled={!(can.includes('start') || can.includes('stop')) || props.busy === w.id}
+                          onChange={() => props.onToggle(w)}
+                        />
+                      </span>
                     </div>
                   </li>
                 );

@@ -147,6 +147,7 @@ export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; 
       <section className="grid gap-4">
         <h1 className="text-xl font-semibold tracking-tight">앱</h1>
         <label
+          data-tour="upload"
           onDragOver={(e: DragEvent) => {
             e.preventDefault();
             setDrag(true);
@@ -182,7 +183,7 @@ export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; 
             <span className="block text-xs text-zinc-500">moco.json · Dockerfile 포함, 50MB 이하</span>
           </span>
         </label>
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden" tour="app-list">
           {!apps ? null : !apps.length ? (
             <Empty title="올린 앱이 없습니다" />
           ) : (
@@ -232,7 +233,9 @@ export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; 
               </div>
               <StageBadge v={current} />
             </div>
-            <Pipeline v={current} />
+            <div data-tour="pipeline">
+              <Pipeline v={current} />
+            </div>
             <dl className="grid gap-2 text-sm">
               <div className="flex justify-between gap-3">
                 <dt className="text-zinc-500">경로</dt>
@@ -285,7 +288,7 @@ export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; 
             </details>
 
             {current.status === 'BUILT' && (
-              <div className="grid gap-4 rounded-xl ring-1 ring-zinc-200 p-4 dark:ring-zinc-800">
+              <div data-tour="review" className="grid gap-4 rounded-xl ring-1 ring-zinc-200 p-4 dark:ring-zinc-800">
                 <p className="text-sm font-semibold">리뷰</p>
                 <div className="grid gap-2.5">
                   {items.map((t, i) => (

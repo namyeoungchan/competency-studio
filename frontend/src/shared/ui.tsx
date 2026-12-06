@@ -280,9 +280,12 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
+export function Card({ className, children, tour }: { className?: string; children: ReactNode; tour?: string }) {
   return (
-    <div className={cx('rounded-2xl bg-white ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:ring-zinc-800', className)}>
+    <div
+      data-tour={tour}
+      className={cx('rounded-2xl bg-white ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:ring-zinc-800', className)}
+    >
       {children}
     </div>
   );

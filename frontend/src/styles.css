@@ -51,3 +51,38 @@
     }
   }
 }
+
+/* 화면 안내(driver.js) — 대시보드 색에 맞춤 */
+.driver-popover.moco-tour {
+  @apply rounded-2xl bg-white p-5 text-zinc-900 shadow-xl ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-800;
+  max-width: min(340px, calc(100vw - 56px));
+  font-family: inherit;
+}
+.moco-tour .driver-popover-arrow {
+  display: none;
+}
+.moco-tour .driver-popover-title {
+  @apply text-[15px] font-semibold;
+  font-family: inherit;
+}
+.moco-tour .driver-popover-description {
+  @apply mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400;
+  font-family: inherit;
+}
+.moco-tour .driver-popover-progress-text {
+  @apply text-xs text-zinc-400;
+}
+.moco-tour .driver-popover-close-btn {
+  @apply text-zinc-400 hover:text-zinc-900 dark:hover:text-white;
+}
+.moco-tour .driver-popover-footer {
+  @apply mt-4;
+}
+.moco-tour .driver-popover-navigation-btns button {
+  @apply rounded-lg border-0 bg-zinc-100 px-3 py-1.5 text-[13px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200;
+  text-shadow: none;
+  font-family: inherit;
+}
+.moco-tour .driver-popover-navigation-btns button.driver-popover-next-btn {
+  @apply bg-zinc-900 text-white dark:bg-white dark:text-zinc-900;
+}
