@@ -60,6 +60,7 @@ class WorkshopDomainsTest {
         assertThat(w.getDomainStatus()).isEqualTo(WorkshopDomains.PENDING);
         assertThat(render.calls).contains("add-domain srv-ws-a samsung-leader.psicompass.test");
         assertThat(dns.records.get("samsung-leader.psicompass.test").values()).containsExactly("ws-a.onrender.com");
+        assertThat(dns.writes).containsExactly("CREATE samsung-leader.psicompass.test");
 
         domains.check("ws-a");
         assertThat(workshops.get("ws-a").getDomainStatus()).isEqualTo(WorkshopDomains.PENDING);
@@ -67,6 +68,18 @@ class WorkshopDomainsTest {
         domains.check("ws-a");
         assertThat(workshops.get("ws-a").getDomainStatus()).isEqualTo(WorkshopDomains.VERIFIED);
         assertThat(workshops.events("ws-a")).extracting("result").contains("주소 사용 가능 https://samsung-leader.psicompass.test");
+    }
+
+    @Test
+    @DisplayName("이 서버를 가리키는 CNAME이 이미 있으면 DNS를 쓰지 않고 인증만 진행 (UPSERT 없음)")
+    void reusesOwnRecordWithoutWriting() {
+        create("ws-a");
+        dns.records.put("team-a.psicompass.test", new Route53Client.DnsRecord("team-a.psicompass.test", "CNAME", 300, List.of("ws-a.onrender.com")));
+        workshops.provision("ws-a", "ops", null);
+        domains.assign("ws-a", "team-a", "ops");
+        assertThat(workshops.get("ws-a").getDomainStatus()).isEqualTo(WorkshopDomains.PENDING);
+        assertThat(dns.writes).isEmpty();
+        assertThat(render.calls).contains("add-domain srv-ws-a team-a.psicompass.test");
     }
 
     @Test

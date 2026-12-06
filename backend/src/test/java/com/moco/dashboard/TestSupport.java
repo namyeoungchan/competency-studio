@@ -88,9 +88,18 @@ public class TestSupport {
 
         @Override public List<DnsRecord> records(String zone, String name) { zonesUsed.add(zone); DnsRecord r = records.get(name); return r == null ? List.of() : List.of(r); }
 
-        @Override public void upsertCname(String zone, String name, String target) { zonesUsed.add(zone); records.put(name, new DnsRecord(name, "CNAME", 300, List.of(target))); }
+        public final List<String> writes = new ArrayList<>();
 
-        @Override public void delete(String zone, DnsRecord r) { records.remove(r.name()); }
+        @Override public void createCname(String zone, String name, String target) {
+            zonesUsed.add(zone);
+            if (records.containsKey(name)) {
+                throw new com.moco.dashboard.dns.DnsException(400, "Tried to create resource record set but it already exists");
+            }
+            writes.add("CREATE " + name);
+            records.put(name, new DnsRecord(name, "CNAME", 300, List.of(target)));
+        }
+
+        @Override public void delete(String zone, DnsRecord r) { writes.add("DELETE " + r.name()); records.remove(r.name()); }
 
         @Override public java.util.Optional<String> findZone(String domain) {
             if (discoverable == null) {

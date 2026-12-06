@@ -102,15 +102,20 @@ public class WorkshopDomains {
         String target = URI.create(w.getRenderUrl()).getHost();
         try {
             List<Route53Client.DnsRecord> existing = route53.records(z.get(), fqdn);
-            boolean ours = existing.stream().allMatch(r -> "CNAME".equals(r.type()) && r.values().equals(List.of(target)));
-            if (!ours) {
+            boolean alreadyOurs = !existing.isEmpty()
+                    && existing.stream().allMatch(r -> "CNAME".equals(r.type()) && r.values().equals(List.of(target)));
+            if (!existing.isEmpty() && !alreadyOurs) {
                 fail(w, actor, fqdn + "에 이미 다른 레코드가 있음 (" + existing.get(0).type() + ") — 덮어쓰지 않음, 다른 이름을 고름");
                 return;
             }
             render.addCustomDomain(w.getRenderServiceId(), fqdn);
-            route53.upsertCname(z.get(), fqdn, target);
+            if (alreadyOurs) {
+                record(w, actor, fqdn + " CNAME이 이미 이 서버를 가리킴 — DNS 변경 없이 인증 진행");
+            } else {
+                route53.createCname(z.get(), fqdn, target);
+                record(w, actor, "주소 연결 요청 " + fqdn + " → " + target);
+            }
             w.domain(PENDING, "인증·인증서 발급 대기", clock.instant());
-            record(w, actor, "주소 연결 요청 " + fqdn + " → " + target);
         } catch (RenderException | DnsException e) {
             fail(w, actor, "주소 연결 실패: " + e.getMessage());
         }

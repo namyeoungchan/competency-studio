@@ -24,7 +24,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Route 53 REST API(2013-04-01)를 AWS Signature V4로 직접 부른다. 쓰는 동작이 셋뿐이라 SDK 대신 표준 라이브러리로 한다.
- * 필요한 IAM 권한: route53:ListResourceRecordSets, route53:ChangeResourceRecordSets (해당 호스팅 영역).
+ * 필요한 IAM 권한: route53:ListResourceRecordSets, route53:ChangeResourceRecordSets(CREATE·DELETE만, 해당 호스팅 영역),
+ * route53:ListHostedZonesByName(Zone 자동 탐색, 선택).
  */
 @Component
 public class HttpRoute53Client implements Route53Client {
@@ -67,8 +68,8 @@ public class HttpRoute53Client implements Route53Client {
     }
 
     @Override
-    public void upsertCname(String zone, String name, String target) {
-        change(zone, "UPSERT", new DnsRecord(name, "CNAME", 300, List.of(target)));
+    public void createCname(String zone, String name, String target) {
+        change(zone, "CREATE", new DnsRecord(name, "CNAME", 300, List.of(target)));
     }
 
     @Override

@@ -11,7 +11,8 @@ public interface Route53Client {
     /** 이 이름에 있는 레코드(모든 유형). */
     List<DnsRecord> records(String zone, String name);
 
-    void upsertCname(String zone, String name, String target);
+    /** CNAME을 새로 만든다(CREATE). 같은 이름의 레코드가 있으면 Route 53이 거부한다. UPSERT는 쓰지 않는다. */
+    void createCname(String zone, String name, String target);
 
     /** 레코드를 지운다. Route 53은 TTL·값이 정확히 같아야 지워 주므로 조회한 레코드를 그대로 넘긴다. */
     void delete(String zone, DnsRecord record);
