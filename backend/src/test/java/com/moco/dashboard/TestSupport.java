@@ -77,6 +77,12 @@ public class TestSupport {
         @Override public String customDomainStatus(String id, String name) { return domains.get(id + " " + name); }
 
         @Override public void removeCustomDomain(String id, String name) { calls.add("remove-domain " + id + " " + name); domains.remove(id + " " + name); }
+
+        @Override public void deleteService(String id) { maybeFail(); calls.add("delete " + id); }
+
+        public boolean https = true;
+
+        @Override public boolean servesHttps(String host) { return https; }
     }
 
     /** 가짜 Route 53: 레코드를 메모리에 둔다. */

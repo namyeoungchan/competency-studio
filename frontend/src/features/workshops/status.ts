@@ -1,4 +1,4 @@
-export type Status = 'DRAFT' | 'PROVISIONING' | 'READY' | 'STARTING' | 'OPEN' | 'CLOSED';
+export type Status = 'DRAFT' | 'PROVISIONING' | 'READY' | 'STARTING' | 'OPEN' | 'CLOSED' | 'DELETED';
 
 export const STATUS: Record<Status, { label: string; tone: string; server: string }> = {
   DRAFT: { label: '등록됨', tone: 'muted', server: '없음' },
@@ -7,6 +7,7 @@ export const STATUS: Record<Status, { label: string; tone: string; server: strin
   STARTING: { label: '켜는 중', tone: 'warning', server: '켜는 중' },
   OPEN: { label: '진행 중', tone: 'good', server: '켜짐' },
   CLOSED: { label: '종료', tone: 'serious', server: '꺼짐' },
+  DELETED: { label: '삭제됨', tone: 'muted', server: '없음' },
 };
 
 export const FLOW: Status[] = ['DRAFT', 'PROVISIONING', 'READY', 'STARTING', 'OPEN', 'CLOSED'];
@@ -46,3 +47,6 @@ export function nextAction(w: { status: Status; autoSchedule: boolean; startAt: 
   if (w.status === 'OPEN') return `${fmt(new Date(new Date(w.endAt).getTime() + 3_600_000).toISOString())} 자동 끄기`;
   return '—';
 }
+
+/** 삭제할 수 있는 상태 (서버를 만드는 중·켜는 중·진행 중에는 못 지움). 서버 규칙 WorkshopStatus.next와 같게 유지한다. */
+export const deletable = (status: Status) => status === 'DRAFT' || status === 'READY' || status === 'CLOSED';

@@ -52,6 +52,12 @@ public class GatewayTokens {
                 .map(t -> new Scope(t.getWorkshopId(), t.getAppId()));
     }
 
+    /** 이 워크숍의 토큰을 모두 폐기한다 (워크숍 삭제). */
+    @Transactional
+    public void revokeAll(String workshopId) {
+        tokens.findByWorkshopIdAndRevokedAtIsNullOrderByIdDesc(workshopId).forEach(t -> t.revoke(clock.instant()));
+    }
+
     /** 가장 최근 토큰만 남기고 폐기한다. 새 배포가 live가 된 뒤에 부른다. */
     @Transactional
     public int retireOlder(String workshopId) {

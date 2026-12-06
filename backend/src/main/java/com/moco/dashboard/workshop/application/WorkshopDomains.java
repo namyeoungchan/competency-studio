@@ -130,9 +130,13 @@ public class WorkshopDomains {
         }
         String fqdn = dns.fqdn(w.getSubdomain());
         String status = render.customDomainStatus(w.getRenderServiceId(), fqdn);
-        if ("verified".equals(status)) {
+        if ("verified".equals(status) && render.servesHttps(fqdn)) {
             w.domain(VERIFIED, null, clock.instant());
             record(w, "자동 일정", "주소 사용 가능 https://" + fqdn);
+        } else if ("verified".equals(status)) {
+            if (!"인증서 발급 중".equals(w.getDomainNote())) {
+                w.domain(PENDING, "인증서 발급 중", clock.instant());
+            }
         } else if (status == null) {
             fail(w, "자동 일정", "Render에 " + fqdn + " 도메인이 없음 — 서버 다시 배포로 다시 연결");
         }
@@ -165,6 +169,17 @@ public class WorkshopDomains {
             }
         }
         return n;
+    }
+
+    /** 워크숍을 지우기 전에 주소를 뗀다. Render 도메인과 대시보드가 만든 CNAME만 지운다. 실패하면 예외로 삭제를 멈춘다. */
+    public void release(Workshop w, String actor) {
+        if (w.getSubdomain() == null) {
+            return;
+        }
+        String fqdn = dns.fqdn(w.getSubdomain());
+        disconnect(w);
+        w.setSubdomain(null, clock.instant());
+        record(w, actor, "주소 뗌 " + fqdn);
     }
 
     private void disconnect(Workshop w) {

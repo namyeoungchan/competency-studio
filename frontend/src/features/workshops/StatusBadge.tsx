@@ -12,6 +12,7 @@ const TONE: Record<Status, { dot: string; badge: string }> = {
   STARTING: { dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400' },
   OPEN: { dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' },
   CLOSED: { dot: 'bg-zinc-400', badge: 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400' },
+  DELETED: { dot: 'bg-zinc-300', badge: 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500' },
 };
 
 export function StatusDot({ status }: { status: Status }) {

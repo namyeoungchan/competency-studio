@@ -156,6 +156,31 @@ public class HttpRenderClient implements RenderClient {
         }
     }
 
+    @Override
+    public boolean servesHttps(String host) {
+        try {
+            HttpRequest req = HttpRequest.newBuilder(URI.create("https://" + host + "/healthz")).timeout(Duration.ofSeconds(10)).GET().build();
+            probe.send(req, HttpResponse.BodyHandlers.discarding());
+            return true;
+        } catch (java.io.IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    @Override
+    public void deleteService(String serviceId) {
+        try {
+            http.delete().uri("/services/{id}", serviceId).retrieve().toBodilessEntity();
+        } catch (RenderException e) {
+            if (e.status() != 404) {
+                throw e;
+            }
+        }
+    }
+
     private Map<String, Object> findCustomDomain(String serviceId, String name) {
         List<Map<String, Object>> res = http.get().uri("/services/{id}/custom-domains?name={name}&limit=20", serviceId, name).retrieve().body(ARR);
         for (Map<String, Object> item : res == null ? List.<Map<String, Object>>of() : res) {

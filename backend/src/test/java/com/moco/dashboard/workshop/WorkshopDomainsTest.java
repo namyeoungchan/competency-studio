@@ -65,6 +65,11 @@ class WorkshopDomainsTest {
         domains.check("ws-a");
         assertThat(workshops.get("ws-a").getDomainStatus()).isEqualTo(WorkshopDomains.PENDING);
         render.domains.put("srv-ws-a samsung-leader.psicompass.test", "verified");
+        render.https = false;
+        domains.check("ws-a");
+        assertThat(workshops.get("ws-a").getDomainStatus()).isEqualTo(WorkshopDomains.PENDING);
+        assertThat(workshops.get("ws-a").getDomainNote()).isEqualTo("인증서 발급 중");
+        render.https = true;
         domains.check("ws-a");
         assertThat(workshops.get("ws-a").getDomainStatus()).isEqualTo(WorkshopDomains.VERIFIED);
         assertThat(workshops.events("ws-a")).extracting("result").contains("주소 사용 가능 https://samsung-leader.psicompass.test");

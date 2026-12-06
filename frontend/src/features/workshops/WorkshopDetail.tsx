@@ -10,7 +10,7 @@ import type { Workshop, WorkshopEvent } from './api';
 import { AddressRow } from './AddressRow';
 import { StatusBadge } from './StatusBadge';
 import { planOf } from './plans';
-import { FLOW, STATUS, actions, nextAction } from './status';
+import { FLOW, STATUS, actions, deletable, nextAction } from './status';
 
 export type DetailProps = {
   workshop: Workshop;
@@ -26,6 +26,7 @@ export type DetailProps = {
   onSetDomain: (name: string) => void;
   onRetryDomain: () => void;
   onSaveZone: (zoneId: string) => void;
+  onDelete: () => void;
   baseDomain: string;
   onBack: () => void;
 };
@@ -195,6 +196,18 @@ export function WorkshopDetail(p: DetailProps) {
                 <span className="font-mono text-xs text-zinc-400">{w.renderServiceId ?? '서버 없음'}</span>
               </span>
             </Row>
+            {deletable(w.status) && (
+              <div className="pt-4">
+                <button
+                  type="button"
+                  onClick={p.onDelete}
+                  disabled={p.busy}
+                  className="cursor-pointer text-[13px] font-medium text-red-600 underline-offset-4 hover:underline disabled:opacity-50"
+                >
+                  워크숍 삭제
+                </button>
+              </div>
+            )}
           </dl>
         )}
         {tab === 'codes' && <CodesPanel workshopId={w.id} onError={p.onError} />}

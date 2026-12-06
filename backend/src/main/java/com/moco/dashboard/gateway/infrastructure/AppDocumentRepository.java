@@ -12,4 +12,6 @@ public interface AppDocumentRepository extends JpaRepository<AppDocument, Long> 
 
     List<AppDocument> findTop100ByWorkshopIdAndAppIdAndParticipantCodeAndCollectionOrderByUpdatedAtDesc(
             String workshopId, String appId, String participantCode, String collection);
+
+    long deleteByWorkshopId(String workshopId);
 }

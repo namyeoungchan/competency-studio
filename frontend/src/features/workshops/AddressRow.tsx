@@ -91,7 +91,7 @@ export function AddressRow(p: {
             <>
               <Spinner className="size-3 text-amber-500" />
               <span className="text-amber-700 dark:text-amber-400">
-                {custom.replace('https://', '')} 연결 중 · 보통 몇 분
+                {custom.replace('https://', '')} {w.domainNote ?? '연결 중'} · 보통 몇 분
               </span>
             </>
           ) : w.domainStatus === 'FAILED' ? (

@@ -6,6 +6,7 @@ import { GuidePage } from './features/guide/GuidePage';
 import { firstVisit, startTour, type TourKind } from './features/guide/tour';
 import { logout, me, type Me } from './features/auth/api';
 import { CreateWorkshop } from './features/workshops/CreateWorkshop';
+import { DeleteModal } from './features/workshops/DeleteModal';
 import { StopModal } from './features/workshops/StopModal';
 import { WorkshopsView } from './features/workshops/WorkshopsView';
 import * as ws from './features/workshops/api';
@@ -24,6 +25,7 @@ export function App() {
   const [busy, setBusy] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [stopping, setStopping] = useState<ws.Workshop | null>(null);
+  const [deleting, setDeleting] = useState<ws.Workshop | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [view, setView] = useState<View>('workshops');
   const [apps, setApps] = useState<AppVersion[]>([]);
@@ -198,6 +200,7 @@ export function App() {
                 onError: fail,
                 baseDomain: cfg.baseDomain,
                 onRetryDomain: () => run(current.id, () => ws.retryDomain(current.id), '주소 다시 연결 요청'),
+                onDelete: () => setDeleting(current),
                 onSaveZone: (zoneId) =>
                   run(
                     current.id,
@@ -226,6 +229,15 @@ export function App() {
           setSelected(created.id);
           notify(`${created.title} 등록됨`);
           await refresh();
+        }}
+      />
+      <DeleteModal
+        workshop={deleting}
+        onCancel={() => setDeleting(null)}
+        onConfirm={(confirmId, reason) => {
+          const w = deleting;
+          setDeleting(null);
+          if (w) void run(w.id, () => ws.deleteWorkshop(w.id, confirmId, reason), `${w.title} 삭제됨`);
         }}
       />
       <StopModal

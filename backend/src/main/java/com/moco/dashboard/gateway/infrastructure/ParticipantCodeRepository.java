@@ -12,4 +12,6 @@ public interface ParticipantCodeRepository extends JpaRepository<ParticipantCode
     List<ParticipantCode> findByWorkshopIdOrderByIdAsc(String workshopId);
 
     long countByWorkshopId(String workshopId);
+
+    long deleteByWorkshopId(String workshopId);
 }

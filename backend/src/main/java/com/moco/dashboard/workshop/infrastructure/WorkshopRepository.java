@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface WorkshopRepository extends JpaRepository<Workshop, String> {
 
-    List<Workshop> findAllByOrderByStartAtDesc();
+    List<Workshop> findByStatusNotOrderByStartAtDesc(WorkshopStatus status);
 
     List<Workshop> findByStatusIn(Collection<WorkshopStatus> statuses);
 

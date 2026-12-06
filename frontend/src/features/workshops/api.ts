@@ -65,4 +65,6 @@ export const saveZone = (hostedZoneId: string) =>
   api<{ dns: DnsStatus; retried: number }>('PUT', '/api/settings/dns', { hostedZoneId });
 export const retryDomain = (id: string) => api<Workshop>('POST', `/api/workshops/${id}/domain/retry`);
 export const settings = () => api<Settings>('GET', '/api/settings');
+export const deleteWorkshop = (id: string, confirmId: string, reason: string) =>
+  api<Workshop>('DELETE', `/api/workshops/${id}`, { confirmId, reason });
 export const workshopEvents = (id: string) => api<WorkshopEvent[]>('GET', `/api/workshops/${id}/events`);

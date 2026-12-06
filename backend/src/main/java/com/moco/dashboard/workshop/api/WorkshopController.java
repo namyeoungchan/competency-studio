@@ -85,6 +85,15 @@ public class WorkshopController {
         return WorkshopView.of(service.assignApp(id, req.appVersionId(), who.getName()));
     }
 
+    record Delete(@jakarta.validation.constraints.NotBlank String confirmId, @jakarta.validation.constraints.Size(max = 200) String reason) {
+    }
+
+    /** 워크숍 삭제. 확인용으로 워크숍 ID를 다시 받는다. */
+    @org.springframework.web.bind.annotation.DeleteMapping("/workshops/{id}")
+    public WorkshopView delete(@PathVariable String id, @Valid @RequestBody Delete req, Principal who) {
+        return WorkshopView.of(service.delete(id, req.confirmId(), req.reason(), who.getName()));
+    }
+
     record Domain(@jakarta.validation.constraints.Size(max = 40) String subdomain) {
     }
 

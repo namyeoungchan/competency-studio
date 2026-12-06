@@ -32,4 +32,10 @@ public interface RenderClient {
 
     /** 커스텀 도메인을 뗀다. 없으면 아무것도 하지 않는다. */
     void removeCustomDomain(String serviceId, String name);
+
+    /** 이 이름으로 HTTPS 연결이 되는지(인증서가 발급됐는지). 응답 코드는 따지지 않는다(꺼진 서버도 Render가 응답). */
+    boolean servesHttps(String host);
+
+    /** 서비스를 지운다. 이미 없으면 아무것도 하지 않는다. */
+    void deleteService(String serviceId);
 }

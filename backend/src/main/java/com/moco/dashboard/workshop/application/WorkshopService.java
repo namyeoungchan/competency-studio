@@ -41,18 +41,24 @@ public class WorkshopService {
     private final RenderClient render;
     private final GatewayTokens gatewayTokens;
     private final WorkshopDomains domains;
+    private final com.moco.dashboard.gateway.infrastructure.ParticipantCodeRepository codes;
+    private final com.moco.dashboard.gateway.infrastructure.AppDocumentRepository documents;
     private final RenderProperties renderProps;
     private final WorkshopProperties props;
     private final Clock clock;
 
     public WorkshopService(WorkshopRepository workshops, WorkshopEventRepository events, AppVersionRepository apps, RenderClient render,
-                           GatewayTokens gatewayTokens, WorkshopDomains domains, RenderProperties renderProps, WorkshopProperties props, Clock clock) {
+                           GatewayTokens gatewayTokens, WorkshopDomains domains,
+                           com.moco.dashboard.gateway.infrastructure.ParticipantCodeRepository codes,
+                           com.moco.dashboard.gateway.infrastructure.AppDocumentRepository documents, RenderProperties renderProps, WorkshopProperties props, Clock clock) {
         this.workshops = workshops;
         this.events = events;
         this.apps = apps;
         this.render = render;
         this.gatewayTokens = gatewayTokens;
         this.domains = domains;
+        this.codes = codes;
+        this.documents = documents;
         this.renderProps = renderProps;
         this.props = props;
         this.clock = clock;
@@ -60,7 +66,7 @@ public class WorkshopService {
 
     @Transactional(readOnly = true)
     public List<Workshop> list() {
-        return workshops.findAllByOrderByStartAtDesc();
+        return workshops.findByStatusNotOrderByStartAtDesc(WorkshopStatus.DELETED);
     }
 
     @Transactional(readOnly = true)
@@ -81,7 +87,8 @@ public class WorkshopService {
     @Transactional
     public Workshop create(CreateWorkshop c, String actor) {
         if (workshops.existsById(c.id())) {
-            throw new InvalidStateException("이미 있는 워크숍 ID " + c.id());
+            boolean deleted = workshops.findById(c.id()).map(x -> x.getStatus() == WorkshopStatus.DELETED).orElse(false);
+            throw new InvalidStateException((deleted ? "삭제된 워크숍이 쓰던 ID " : "이미 있는 워크숍 ID ") + c.id() + " — 다른 ID를 씀");
         }
         requirePlan(c.plan());
         Instant now = clock.instant();
@@ -168,6 +175,34 @@ public class WorkshopService {
         }
         w.assignApp(app.getId(), clock.instant());
         record(w, actor, "assign-app", null, null, null, null, app.getAppId() + " v" + app.getVersion() + " 지정 — 서버 만들기로 반영");
+        return w;
+    }
+
+    /**
+     * 워크숍 삭제 (대기·종료·등록 상태만). 순서: 주소 떼기 → Render 서비스 삭제 → 게이트웨이 토큰 폐기 → 참가 코드·참가자 저장 데이터 삭제.
+     * 외부 정리가 하나라도 실패하면 상태를 바꾸지 않고 멈춘다(지워진 서버를 가리키는 주소가 남지 않게).
+     * AI 사용량·감사 기록은 정산을 위해 남기고, 워크숍은 목록에서만 사라진다.
+     */
+    @Transactional
+    public Workshop delete(String id, String confirmId, String reason, String actor) {
+        Workshop w = get(id);
+        if (!id.equals(confirmId == null ? "" : confirmId.strip())) {
+            throw new IllegalArgumentException("확인용 워크숍 ID가 맞지 않음");
+        }
+        if (!w.getStatus().next().contains(WorkshopStatus.DELETED)) {
+            throw new InvalidStateException("지금 상태(" + w.getStatus() + ")에서는 삭제할 수 없음 — 먼저 서버를 끄거나 준비가 끝나길 기다림");
+        }
+        domains.release(w, actor);
+        if (w.getRenderServiceId() != null) {
+            render.deleteService(w.getRenderServiceId());
+        }
+        gatewayTokens.revokeAll(id);
+        long removedCodes = codes.deleteByWorkshopId(id);
+        long removedDocs = documents.deleteByWorkshopId(id);
+        WorkshopStatus from = w.moveTo(WorkshopStatus.DELETED, clock.instant());
+        record(w, actor, "delete", from, WorkshopStatus.DELETED, reason == null || reason.isBlank() ? null : reason.strip(), null,
+                "삭제 — 서버 " + (w.getRenderServiceId() == null ? "없음" : w.getRenderServiceId() + " 삭제") + ", 참가 코드 " + removedCodes
+                        + "개·저장 데이터 " + removedDocs + "건 삭제, 사용량·기록은 보관");
         return w;
     }
 
