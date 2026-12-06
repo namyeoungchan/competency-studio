@@ -80,4 +80,15 @@ class WorkshopDeleteTest {
         assertThatThrownBy(() -> workshops.delete("ws-a", "ws-a", null, "ops")).isInstanceOf(RenderException.class);
         assertThat(workshops.get("ws-a").getStatus()).isEqualTo(WorkshopStatus.READY);
     }
+
+    @Test
+    @DisplayName("DNS 삭제가 막히면 Render 도메인도 그대로 두고 삭제를 멈춤")
+    void dnsDeleteDeniedKeepsEverything() {
+        ready("ws-a");
+        dns.denyDelete = true;
+        assertThatThrownBy(() -> workshops.delete("ws-a", "ws-a", null, "ops")).hasMessageContaining("not authorized");
+        assertThat(render.calls).noneMatch(c -> c.startsWith("remove-domain") || c.startsWith("delete"));
+        assertThat(dns.records).containsKey("team-a.psicompass.test");
+        assertThat(workshops.get("ws-a").getStatus()).isEqualTo(WorkshopStatus.READY);
+    }
 }

@@ -182,11 +182,12 @@ public class WorkshopDomains {
         record(w, actor, "주소 뗌 " + fqdn);
     }
 
+    /**
+     * 주소를 뗀다. DNS(CNAME)를 먼저 지우고 Render 도메인을 나중에 뗀다: DNS 삭제가 막히면 Render 쪽은 그대로 두어
+     * 주소가 반쯤 끊긴 상태가 되지 않게 한다. CNAME은 이 서버를 가리키는 것만 지운다.
+     */
     private void disconnect(Workshop w) {
         String fqdn = dns.fqdn(w.getSubdomain());
-        if (w.getRenderServiceId() != null) {
-            render.removeCustomDomain(w.getRenderServiceId(), fqdn);
-        }
         java.util.Optional<String> z = zone.zoneId();
         if (z.isPresent() && w.getRenderUrl() != null) {
             String target = URI.create(w.getRenderUrl()).getHost();
@@ -195,6 +196,9 @@ public class WorkshopDomains {
                     route53.delete(z.get(), r);
                 }
             }
+        }
+        if (w.getRenderServiceId() != null) {
+            render.removeCustomDomain(w.getRenderServiceId(), fqdn);
         }
     }
 
