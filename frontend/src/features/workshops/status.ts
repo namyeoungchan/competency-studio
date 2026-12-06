@@ -33,8 +33,11 @@ export function actions(status: Status): Action[] {
 export const transitional = (status: Status) => status === 'PROVISIONING' || status === 'STARTING';
 
 export function nextAction(w: { status: Status; autoSchedule: boolean; startAt: string; endAt: string }): string {
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const fmt = (iso: string) => {
+    const d = new Date(iso);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
   if (w.status === 'PROVISIONING') return '첫 배포가 끝나면 자동으로 끔';
   if (w.status === 'STARTING') return 'health check 대기';
   if (!w.autoSchedule) return '수동';

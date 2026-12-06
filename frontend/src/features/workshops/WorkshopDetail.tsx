@@ -1,12 +1,16 @@
+import { useState, type ReactNode } from 'react';
+import { cx } from '../../shared/cx';
+import { range, stamp, won } from '../../shared/format';
+import { ArrowLeftIcon, ExternalIcon, RefreshIcon } from '../../shared/icons';
+import { Button, Card, CopyButton, Switch, Tabs, inputClass } from '../../shared/ui';
 import type { AppVersion } from '../apps/api';
-import { GatewayPanel } from '../gateway/GatewayPanel';
+import { CodesPanel } from '../gateway/CodesPanel';
+import { UsagePanel } from '../gateway/UsagePanel';
 import type { Workshop, WorkshopEvent } from './api';
+import { StatusBadge } from './StatusBadge';
 import { FLOW, STATUS, actions, nextAction } from './status';
 
-const at = (iso: string) =>
-  new Date(iso).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-
-export function WorkshopDetail(props: {
+export type DetailProps = {
   workshop: Workshop;
   events: WorkshopEvent[];
   apps: AppVersion[];
@@ -17,101 +21,182 @@ export function WorkshopDetail(props: {
   onStop: () => void;
   onAutoSchedule: (v: boolean) => void;
   onError: (e: unknown) => void;
-}) {
-  const w = props.workshop;
+  onBack: () => void;
+};
+
+type Tab = 'overview' | 'codes' | 'usage' | 'log';
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3 py-3 text-sm sm:grid-cols-[112px_minmax(0,1fr)]">
+      <dt className="text-zinc-500">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+export function WorkshopDetail(p: DetailProps) {
+  const w = p.workshop;
+  const [tab, setTab] = useState<Tab>('overview');
   const can = actions(w.status);
   const idx = FLOW.indexOf(w.status);
+  const frozen = w.status === 'OPEN' || w.status === 'STARTING' || w.status === 'PROVISIONING';
+
   return (
-    <aside className="card detail" aria-label="워크숍 상세">
-      <h2>{w.title}</h2>
-      <div className="sub">
-        {w.customer} ·{' '}
-        <span className="status">
-          <span className={`dot ${STATUS[w.status].tone}`} />
-          {STATUS[w.status].label}
-        </span>
-      </div>
-      <div className="timeline">
-        {FLOW.map((s, i) => (
-          <div key={s} className={i < idx ? 'done' : i === idx ? 'now' : ''}>
-            {STATUS[s].label}
+    <Card className="overflow-hidden">
+      <div className="p-5 sm:p-6">
+        <Button variant="ghost" size="sm" icon={<ArrowLeftIcon />} onClick={p.onBack} className="-ml-2 mb-3 lg:hidden">
+          목록
+        </Button>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[13px] text-zinc-500">{w.customer}</p>
+            <h2 className="mt-0.5 text-lg font-semibold tracking-tight">{w.title}</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <StatusBadge status={w.status} />
+              <span className="font-mono text-xs text-zinc-400">{w.id}</span>
+            </div>
           </div>
-        ))}
+          <div className="flex gap-2">
+            {can.includes('provision') && (
+              <Button
+                variant={w.status === 'DRAFT' ? 'primary' : 'secondary'}
+                loading={p.busy}
+                icon={w.renderServiceId ? <RefreshIcon /> : undefined}
+                onClick={p.onProvision}
+              >
+                {w.renderServiceId ? '다시 배포' : '서버 만들기'}
+              </Button>
+            )}
+            {w.status === 'PROVISIONING' && (
+              <Button variant="secondary" loading>
+                서버 준비 중
+              </Button>
+            )}
+            {can.includes('start') && (
+              <Button variant="primary" disabled={p.busy} onClick={p.onStart}>
+                켜기
+              </Button>
+            )}
+            {can.includes('stop') && (
+              <Button variant="danger" disabled={p.busy} onClick={p.onStop}>
+                끄기
+              </Button>
+            )}
+          </div>
+        </div>
+        <ol className="mt-6 grid grid-cols-6 gap-1" aria-label="진행 단계">
+          {FLOW.map((s, i) => (
+            <li key={s} className="grid gap-1.5">
+              <span
+                className={cx(
+                  'h-1 rounded-full',
+                  i < idx
+                    ? 'bg-zinc-900 dark:bg-zinc-200'
+                    : i === idx
+                      ? 'bg-emerald-500'
+                      : 'bg-zinc-200 dark:bg-zinc-800',
+                )}
+              />
+              <span
+                className={cx(
+                  'truncate text-[11px]',
+                  i === idx ? 'font-semibold text-zinc-900 dark:text-white' : 'hidden text-zinc-400 sm:block',
+                )}
+              >
+                {STATUS[s].label}
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
-      <dl className="info">
-        <dt>기간</dt>
-        <dd>
-          {at(w.startAt)} ~ {at(w.endAt)}
-        </dd>
-        <dt>서버</dt>
-        <dd>{w.renderServiceId ? `${w.renderServiceId} · ${w.plan}` : `아직 없음 · ${w.plan}`}</dd>
-        <dt>주소</dt>
-        <dd>
-          {w.renderUrl ? (
-            <a href={w.renderUrl} target="_blank" rel="noreferrer noopener">
-              {w.renderUrl}
-            </a>
-          ) : (
-            '—'
-          )}
-        </dd>
-        <dt>앱</dt>
-        <dd>
-          <select
-            value={w.appVersionId ?? ''}
-            disabled={props.busy || w.status === 'OPEN' || w.status === 'STARTING' || w.status === 'PROVISIONING'}
-            onChange={(e) => e.target.value && props.onAssignApp(Number(e.target.value))}
-          >
-            <option value="">기준 앱 (container-skeleton)</option>
-            {props.apps
-              .filter((a) => a.status === 'APPROVED')
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.appId} v{a.version}
-                </option>
-              ))}
-          </select>
-        </dd>
-        <dt>자동 일정</dt>
-        <dd>
-          <label className="check">
-            <input type="checkbox" checked={w.autoSchedule} onChange={(e) => props.onAutoSchedule(e.target.checked)} />{' '}
-            {nextAction(w)}
-          </label>
-        </dd>
-      </dl>
-      <div className="actions">
-        {can.includes('provision') && (
-          <button className="btn" disabled={props.busy} onClick={props.onProvision}>
-            {w.renderServiceId ? '서버 다시 배포' : '서버 만들기'}
-          </button>
+
+      <div className="px-5 sm:px-6">
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: 'overview', label: '개요' },
+            { value: 'codes', label: '참가자' },
+            { value: 'usage', label: 'AI 사용량' },
+            { value: 'log', label: '기록', count: p.events.length },
+          ]}
+        />
+      </div>
+
+      <div className="p-5 sm:p-6">
+        {tab === 'overview' && (
+          <dl className="-my-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+            <Row label="일정">{range(w.startAt, w.endAt)}</Row>
+            <Row label="참가 주소">
+              {w.renderUrl ? (
+                <div className="flex min-w-0 items-center gap-1">
+                  <a
+                    href={w.renderUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex min-w-0 items-center gap-1 font-medium underline-offset-4 hover:underline"
+                  >
+                    <span className="truncate">{w.renderUrl.replace(/^https:\/\//, '')}</span>
+                    <ExternalIcon className="size-3.5 shrink-0 text-zinc-400" />
+                  </a>
+                  <CopyButton value={w.renderUrl} label="주소 복사" />
+                </div>
+              ) : (
+                <span className="text-zinc-400">서버를 만들면 생깁니다</span>
+              )}
+            </Row>
+            <Row label="앱">
+              <select
+                value={w.appVersionId ?? ''}
+                disabled={p.busy || frozen}
+                onChange={(e) => e.target.value && p.onAssignApp(Number(e.target.value))}
+                className={cx(inputClass, 'h-9 py-0')}
+                aria-label="배포할 앱 버전"
+              >
+                <option value="">기본 앱</option>
+                {p.apps
+                  .filter((a) => a.status === 'APPROVED')
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.appId} v{a.version}
+                    </option>
+                  ))}
+              </select>
+            </Row>
+            <Row label="자동 일정">
+              <div className="flex items-center gap-3">
+                <Switch label="자동 일정" checked={w.autoSchedule} disabled={p.busy} onChange={p.onAutoSchedule} />
+                <span className="truncate text-zinc-500">{nextAction(w)}</span>
+              </div>
+            </Row>
+            <Row label="인원 · 예산">
+              {w.participantsPlanned}명 · {won(w.budgetKrw)}
+            </Row>
+            <Row label="서버">
+              <span className="font-mono text-xs text-zinc-500">
+                {w.renderServiceId ?? '—'} · {w.plan}
+              </span>
+            </Row>
+          </dl>
         )}
-        {can.includes('start') && (
-          <button className="btn" disabled={props.busy} onClick={props.onStart}>
-            지금 켜기
-          </button>
-        )}
-        {can.includes('stop') && (
-          <button className="btn danger" disabled={props.busy} onClick={props.onStop}>
-            끄기
-          </button>
+        {tab === 'codes' && <CodesPanel workshopId={w.id} onError={p.onError} />}
+        {tab === 'usage' && <UsagePanel workshopId={w.id} onError={p.onError} />}
+        {tab === 'log' && (
+          <ol className="relative grid gap-5 border-l border-zinc-200 pl-5 dark:border-zinc-800">
+            {p.events.map((e) => (
+              <li key={e.id} className="relative">
+                <span className="absolute top-1.5 -left-[23.5px] size-2 rounded-full bg-zinc-300 ring-4 ring-white dark:bg-zinc-600 dark:ring-zinc-900" />
+                <p className="text-sm">{e.result}</p>
+                {e.reason && <p className="mt-0.5 text-sm text-zinc-500">사유: {e.reason}</p>}
+                <p className="mt-1 text-xs text-zinc-400">
+                  {stamp(e.at)} · {e.actor}
+                </p>
+              </li>
+            ))}
+          </ol>
         )}
       </div>
-      <p className="note">
-        켜기·끄기는 Render API resume·suspend를 부르고, 켠 뒤 health check를 통과해야 “진행 중”이 됩니다. 다른 워크숍
-        서버에는 영향이 없습니다.
-      </p>
-      <GatewayPanel workshopId={w.id} onError={props.onError} />
-      <h3>기록</h3>
-      <ul className="log">
-        {props.events.map((e) => (
-          <li key={e.id}>
-            <time>{at(e.at)}</time>
-            {e.result}
-            {e.reason ? ` (사유: ${e.reason})` : ''} <span className="sub">— {e.actor}</span>
-          </li>
-        ))}
-      </ul>
-    </aside>
+    </Card>
   );
 }

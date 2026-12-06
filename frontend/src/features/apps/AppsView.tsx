@@ -1,29 +1,75 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useCallback, useEffect, useState, type DragEvent } from 'react';
+import { cx } from '../../shared/cx';
+import { stamp } from '../../shared/format';
+import { CheckIcon, ExternalIcon, PlusIcon, UploadIcon, XIcon } from '../../shared/icons';
+import { Button, Card, Empty, Field, Spinner, inputClass } from '../../shared/ui';
+import { usePolling } from '../gateway/usePolling';
 import { appEvents, listApps, reviewApp, reviewItems, uploadApp, type AppEvent, type AppVersion } from './api';
 import { STAGES, building, stage } from './stages';
 
-const at = (iso: string) =>
-  new Date(iso).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+function StageBadge({ v }: { v: AppVersion }) {
+  const s = stage(v.status);
+  const tone = s.failed
+    ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400'
+    : v.status === 'APPROVED'
+      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
+      : v.status === 'BUILT'
+        ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400'
+        : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400';
+  return (
+    <span
+      className={cx(
+        'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+        tone,
+      )}
+    >
+      {building(v.status) && <Spinner className="size-2.5" />}
+      {s.label}
+    </span>
+  );
+}
 
-function Stages({ v }: { v: AppVersion }) {
+function Pipeline({ v }: { v: AppVersion }) {
   const s = stage(v.status);
   return (
-    <div className="stages">
-      {STAGES.map((name, i) => (
-        <span
-          key={name}
-          className={`stage ${s.failed && i === s.at ? 'fail' : i < s.at ? 'done' : i === s.at ? 'now' : ''}`}
-        >
-          {s.failed && i === s.at ? '✕ ' : i < s.at ? '✓ ' : ''}
-          {name}
-        </span>
-      ))}
-    </div>
+    <ol className="grid grid-cols-5 gap-1.5">
+      {STAGES.map((name, i) => {
+        const done = i < s.at || (v.status === 'APPROVED' && i === s.at);
+        const fail = s.failed && i === s.at;
+        const now = !done && !fail && i === s.at;
+        return (
+          <li key={name} className="grid gap-2">
+            <span
+              className={cx(
+                'grid size-6 place-items-center rounded-full text-[11px] font-semibold',
+                done && 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900',
+                fail && 'bg-red-500 text-white',
+                now && 'bg-white text-zinc-900 ring-2 ring-zinc-900 dark:bg-zinc-900 dark:text-white dark:ring-white',
+                !done && !fail && !now && 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800',
+              )}
+            >
+              {done ? (
+                <CheckIcon className="size-3.5" />
+              ) : fail ? (
+                <XIcon className="size-3.5" />
+              ) : now && building(v.status) ? (
+                <Spinner className="size-3" />
+              ) : (
+                i + 1
+              )}
+            </span>
+            <span className={cx('text-[11px] leading-tight', now || fail ? 'font-semibold' : 'text-zinc-500')}>
+              {name}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
 export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; onToast: (t: string) => void }) {
-  const [apps, setApps] = useState<AppVersion[]>([]);
+  const [apps, setApps] = useState<AppVersion[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [events, setEvents] = useState<AppEvent[]>([]);
   const [items, setItems] = useState<string[]>([]);
@@ -32,24 +78,14 @@ export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; 
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
     const list = await listApps();
     setApps(list);
     const id = selected ?? list[0]?.id ?? null;
     setSelected(id);
     if (id !== null) setEvents(await appEvents(id));
   }, [selected]);
-
-  const polling = apps.some((a) => building(a.status));
-  useEffect(() => {
-    const tick = () => void refresh().catch(onError);
-    const first = setTimeout(tick, 0);
-    const timer = setInterval(tick, polling ? 10_000 : 60_000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
-  }, [refresh, polling, onError]);
+  usePolling(load, onError, apps?.some((a) => building(a.status)) ? 10_000 : 60_000);
 
   useEffect(() => {
     reviewItems()
@@ -67,11 +103,9 @@ export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; 
       const v = await uploadApp(file);
       setSelected(v.id);
       onToast(
-        v.status === 'CHECK_FAILED'
-          ? `${v.appId} v${v.version}: 검사 실패`
-          : `${v.appId} v${v.version} 커밋 → 빌드 시작`,
+        v.status === 'CHECK_FAILED' ? `${v.appId} v${v.version} 검사 실패` : `${v.appId} v${v.version} 빌드 시작`,
       );
-      await refresh();
+      await load();
     } catch (e) {
       onError(e);
     } finally {
@@ -86,8 +120,8 @@ export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; 
       await reviewApp(selected, approve, checks, note);
       setNote('');
       setChecks(items.map(() => false));
-      onToast(approve ? '승인했습니다' : '반려했습니다');
-      await refresh();
+      onToast(approve ? '승인됨' : '반려됨');
+      await load();
     } catch (e) {
       onError(e);
     } finally {
@@ -95,162 +129,201 @@ export function AppsView({ onError, onToast }: { onError: (e: unknown) => void; 
     }
   }
 
-  const current = apps.find((a) => a.id === selected) ?? null;
+  const current = apps?.find((a) => a.id === selected) ?? null;
   return (
-    <>
-      <label
-        className={`drop${drag ? ' over' : ''}`}
-        onDragOver={(e: DragEvent) => {
-          e.preventDefault();
-          setDrag(true);
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e: DragEvent) => {
-          e.preventDefault();
-          setDrag(false);
-          void send(e.dataTransfer.files[0]);
-        }}
-      >
-        <input
-          type="file"
-          accept=".zip,application/zip"
-          hidden
-          disabled={busy}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            void send(e.target.files?.[0]);
-            e.target.value = '';
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
+      <section className="grid gap-4">
+        <h1 className="text-xl font-semibold tracking-tight">앱</h1>
+        <label
+          onDragOver={(e: DragEvent) => {
+            e.preventDefault();
+            setDrag(true);
           }}
-        />
-        <strong>{busy ? '올리는 중…' : '앱 zip을 끌어 놓거나 눌러서 고르세요'}</strong>
-        <span className="sub">
-          컨테이너 앱(moco.json + Dockerfile), 50MB 이하. 검사 → 레포 커밋 → 빌드·스캔 → 운영자 승인 순서로 진행됩니다.
-        </span>
-      </label>
-      <div className="layout">
-        <section className="card tbl">
-          {apps.length ? (
-            <table>
-              <thead>
-                <tr>
-                  <th>앱 · 버전</th>
-                  <th>진행</th>
-                  <th>상태</th>
-                </tr>
-              </thead>
-              <tbody>
-                {apps.map((a) => (
-                  <tr
-                    key={a.id}
-                    className="ws"
-                    aria-selected={a.id === selected}
-                    tabIndex={0}
-                    onClick={() => setSelected(a.id)}
-                    onKeyDown={(e) => e.key === 'Enter' && setSelected(a.id)}
-                  >
-                    <td className="wcol">
-                      <div className="title">
-                        {a.appId} v{a.version}
-                      </div>
-                      <div className="sub">
-                        {a.uploadedBy} · {at(a.uploadedAt)}
-                      </div>
-                    </td>
-                    <td>
-                      <Stages v={a} />
-                    </td>
-                    <td className="sub">{stage(a.status).label}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p className="empty">아직 올린 앱이 없습니다.</p>
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e: DragEvent) => {
+            e.preventDefault();
+            setDrag(false);
+            void send(e.dataTransfer.files[0]);
+          }}
+          className={cx(
+            'flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed p-5 transition',
+            drag
+              ? 'border-zinc-900 bg-zinc-100 dark:border-white dark:bg-zinc-800'
+              : 'border-zinc-300 bg-white hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600',
           )}
-        </section>
-        {current && (
-          <aside className="card detail" aria-label="앱 상세">
-            <h2>
-              {current.appId} v{current.version}
-            </h2>
-            <div className="sub">
-              {current.fileCount}개 파일 · {(current.sizeBytes / 1024).toFixed(0)}KB · sha256{' '}
-              {current.sha256.slice(0, 12)}…
-            </div>
-            <div style={{ margin: '12px 0' }}>
-              <Stages v={current} />
-            </div>
-            <dl className="info">
-              <dt>레포 경로</dt>
-              <dd>{current.repoPath ?? '— (커밋하지 않음)'}</dd>
-              <dt>커밋</dt>
-              <dd>{current.commitSha ? current.commitSha.slice(0, 7) : '—'}</dd>
-              <dt>빌드 기록</dt>
-              <dd>
-                {current.workflowUrl ? (
-                  <a href={current.workflowUrl} target="_blank" rel="noreferrer noopener">
-                    GitHub Actions 실행 보기
-                  </a>
-                ) : (
-                  '—'
-                )}
-              </dd>
-              {current.reviewedBy && (
-                <>
-                  <dt>리뷰</dt>
-                  <dd>
-                    {current.reviewedBy}
-                    {current.reviewNote ? ` — ${current.reviewNote}` : ''}
-                  </dd>
-                </>
-              )}
-            </dl>
-            <h3>검사 결과</h3>
-            <pre className="report">{current.checkReport}</pre>
-            {current.status === 'BUILT' && (
-              <>
-                <h3>운영자 리뷰</h3>
-                {items.map((t, i) => (
-                  <label key={t} className="check review">
-                    <input
-                      type="checkbox"
-                      checked={checks[i] ?? false}
-                      onChange={(e) => setChecks(checks.map((c, j) => (j === i ? e.target.checked : c)))}
-                    />{' '}
-                    {t}
-                  </label>
-                ))}
-                <label>
-                  메모 (반려 시 필수)
-                  <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-                </label>
-                <div className="actions">
-                  <button className="btn" disabled={busy || !checks.every(Boolean)} onClick={() => void review(true)}>
-                    승인
+        >
+          <input
+            type="file"
+            accept=".zip,application/zip"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              void send(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-zinc-100 dark:bg-zinc-800">
+            {busy ? <Spinner /> : <UploadIcon className="size-5" />}
+          </span>
+          <span>
+            <span className="block text-sm font-medium">{busy ? '올리는 중' : 'zip 올리기'}</span>
+            <span className="block text-xs text-zinc-500">moco.json · Dockerfile 포함, 50MB 이하</span>
+          </span>
+        </label>
+        <Card className="overflow-hidden">
+          {!apps ? null : !apps.length ? (
+            <Empty title="올린 앱이 없습니다" />
+          ) : (
+            <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {apps.map((a) => (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    aria-current={a.id === selected}
+                    onClick={() => setSelected(a.id)}
+                    className={cx(
+                      'flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-left transition',
+                      a.id === selected
+                        ? 'bg-zinc-50 shadow-[inset_2px_0_0_var(--color-zinc-900)] dark:bg-zinc-800/60 dark:shadow-[inset_2px_0_0_var(--color-white)]'
+                        : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/40',
+                    )}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">
+                        {a.appId} <span className="text-zinc-400">v{a.version}</span>
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-zinc-500">
+                        {stamp(a.uploadedAt)} · {a.uploadedBy}
+                      </div>
+                    </div>
+                    <StageBadge v={a} />
                   </button>
-                  <button className="btn danger" disabled={busy || !note.trim()} onClick={() => void review(false)}>
-                    반려
-                  </button>
-                </div>
-                <p className="note">
-                  참가자 입력은 게이트웨이 마스킹 전에 컨테이너를 거치므로, 컨테이너 앱은 운영자 승인 후에만 배포됩니다.
-                </p>
-              </>
-            )}
-            {current.status === 'APPROVED' && (
-              <p className="note">워크숍 상세에서 이 버전을 골라 “서버 만들기”로 배포합니다.</p>
-            )}
-            <h3>기록</h3>
-            <ul className="log">
-              {events.map((e) => (
-                <li key={e.id}>
-                  <time>{at(e.at)}</time>
-                  {e.result} <span className="sub">— {e.actor}</span>
                 </li>
               ))}
             </ul>
-          </aside>
-        )}
-      </div>
-    </>
+          )}
+        </Card>
+      </section>
+
+      {current && (
+        <Card className="overflow-hidden lg:sticky lg:top-20">
+          <div className="grid gap-6 p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="truncate text-lg font-semibold tracking-tight">
+                  {current.appId} <span className="text-zinc-400">v{current.version}</span>
+                </h2>
+                <p className="mt-1 text-xs text-zinc-500 tabular-nums">
+                  파일 {current.fileCount}개 · {(current.sizeBytes / 1024).toFixed(0)}KB ·{' '}
+                  <span className="font-mono">{current.sha256.slice(0, 10)}</span>
+                </p>
+              </div>
+              <StageBadge v={current} />
+            </div>
+            <Pipeline v={current} />
+            <dl className="grid gap-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500">경로</dt>
+                <dd className="truncate font-mono text-xs">{current.repoPath ?? '—'}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500">커밋</dt>
+                <dd className="font-mono text-xs">{current.commitSha?.slice(0, 7) ?? '—'}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500">빌드</dt>
+                <dd>
+                  {current.workflowUrl ? (
+                    <a
+                      href={current.workflowUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
+                    >
+                      GitHub Actions <ExternalIcon className="size-3.5 text-zinc-400" />
+                    </a>
+                  ) : (
+                    '—'
+                  )}
+                </dd>
+              </div>
+              {current.reviewedBy && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-zinc-500">리뷰</dt>
+                  <dd className="truncate">
+                    {current.reviewedBy}
+                    {current.reviewNote ? ` · ${current.reviewNote}` : ''}
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <details
+              className="group rounded-xl bg-zinc-50 dark:bg-zinc-800/50"
+              open={current.status === 'CHECK_FAILED'}
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium">
+                검사 결과
+                <span className="text-zinc-400 transition group-open:rotate-45">
+                  <PlusIcon />
+                </span>
+              </summary>
+              <pre className="max-h-56 overflow-auto px-4 pb-4 text-xs leading-relaxed whitespace-pre-wrap text-zinc-600 dark:text-zinc-400">
+                {current.checkReport}
+              </pre>
+            </details>
+
+            {current.status === 'BUILT' && (
+              <div className="grid gap-4 rounded-xl ring-1 ring-zinc-200 p-4 dark:ring-zinc-800">
+                <p className="text-sm font-semibold">리뷰</p>
+                <div className="grid gap-2.5">
+                  {items.map((t, i) => (
+                    <label key={t} className="flex cursor-pointer items-start gap-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={checks[i] ?? false}
+                        onChange={(e) => setChecks(checks.map((c, j) => (j === i ? e.target.checked : c)))}
+                        className="mt-0.5 size-4 accent-zinc-900 dark:accent-white"
+                      />
+                      {t}
+                    </label>
+                  ))}
+                </div>
+                <Field label="메모" hint="반려할 때 필수">
+                  <textarea
+                    rows={2}
+                    maxLength={300}
+                    className={inputClass}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </Field>
+                <div className="flex justify-end gap-2">
+                  <Button variant="danger" disabled={busy || !note.trim()} onClick={() => void review(false)}>
+                    반려
+                  </Button>
+                  <Button variant="primary" disabled={busy || !checks.every(Boolean)} onClick={() => void review(true)}>
+                    승인
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {events.length > 0 && (
+              <ol className="relative grid gap-4 border-l border-zinc-200 pl-5 dark:border-zinc-800">
+                {events.map((e) => (
+                  <li key={e.id} className="relative">
+                    <span className="absolute top-1.5 -left-[23.5px] size-2 rounded-full bg-zinc-300 ring-4 ring-white dark:bg-zinc-600 dark:ring-zinc-900" />
+                    <p className="text-sm">{e.result}</p>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      {stamp(e.at)} · {e.actor}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </Card>
+      )}
+    </div>
   );
 }
