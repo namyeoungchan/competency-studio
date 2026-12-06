@@ -24,7 +24,7 @@ public final class AppChecks {
     private static final List<Pattern> SECRETS = List.of(
             Pattern.compile("sk-ant-[A-Za-z0-9_-]{12,}"), Pattern.compile("rnd_[A-Za-z0-9]{20,}"),
             Pattern.compile("gh[pousr]_[A-Za-z0-9]{30,}"), Pattern.compile("github_pat_[A-Za-z0-9_]{30,}"),
-            Pattern.compile("AKIA[0-9A-Z]{16}"), Pattern.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----"));
+            Pattern.compile("AKIA[0-9A-Z]{16}"), Pattern.compile("mgw_[A-Za-z0-9_-]{20,}"), Pattern.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----"));
     private static final Pattern FORBIDDEN = Pattern.compile("(^|/)(\\.env(\\..*)?|\\.npmrc|\\.pypirc|id_rsa|id_ed25519|.*\\.(pem|key|p12|pfx))$");
 
     private AppChecks() {

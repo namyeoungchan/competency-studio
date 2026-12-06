@@ -4,10 +4,12 @@ import com.moco.dashboard.auth.OperatorProperties;
 import java.util.Locale;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -22,7 +24,26 @@ public class SecurityConfig {
     private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             + "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
+    /**
+     * 게이트웨이(/v1/**): 컨테이너 앱이 서버끼리 부르는 API. 쿠키·세션·CSRF를 쓰지 않고,
+     * 게이트웨이 토큰과 참가자 세션 서명은 GatewayService가 요청마다 검증한다.
+     */
     @Bean
+    @Order(1)
+    SecurityFilterChain gatewayChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/v1/**")
+                .csrf(c -> c.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .requestCache(r -> r.disable())
+                .authorizeHttpRequests(a -> a.anyRequest().permitAll())
+                .formLogin(f -> f.disable())
+                .httpBasic(b -> b.disable())
+                .logout(l -> l.disable());
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain chain(HttpSecurity http) throws Exception {
         http.csrf(c -> c.spa())
                 .authorizeHttpRequests(a -> a

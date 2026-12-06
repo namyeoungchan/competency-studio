@@ -11,6 +11,11 @@ dashboard:
 render:
   api-key: test
   owner-id: tea-test
-  session-public-key: "-----BEGIN PUBLIC KEY----- AAAA -----END PUBLIC KEY-----"
+  # 테스트 전용 키 쌍 (운영 키 아님)
+  session-public-key: "MCowBQYDK2VwAyEA/EPPvZCgnY2iXFtEsi4SN0yHF5J3IiDNFw5TFDqfnZY="
+gateway:
+  session-private-key: "MC4CAQAwBQYDK2VwBCIEIKG2Zrn5bagsbLZCcM9g+l+0ZbhLvQIhS+yGp+eWpMya"
+  anthropic-api-key: ""
+  krw-per-usd: 1400
 workshop:
   tick: PT1000H

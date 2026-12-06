@@ -501,3 +501,87 @@ textarea {
   margin: 6px 0;
   color: var(--ink);
 }
+.codes {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.codes input {
+  width: 72px;
+}
+.btn.ghost {
+  background: none;
+  color: var(--primary);
+  border: 1px solid var(--line);
+  text-decoration: none;
+}
+.codelist p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.codelist code {
+  font-size: 12.5px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.codelist code.seen {
+  color: var(--ink);
+  border-color: var(--primary);
+}
+.budget {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 10px;
+}
+.budget strong {
+  font-size: 20px;
+}
+.meter {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+}
+.meter span.warning {
+  background: var(--warning);
+}
+.meter span.critical {
+  background: var(--critical);
+}
+.views.small {
+  align-items: center;
+  margin-bottom: 6px;
+}
+.views.small button {
+  font-size: 13px;
+  padding: 4px 10px;
+}
+table.usage {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+table.usage th,
+table.usage td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+table.usage .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+table.usage tr.total td {
+  font-weight: 700;
+  border-bottom: 0;
+}

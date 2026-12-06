@@ -3,6 +3,7 @@ package com.moco.dashboard.workshop.application;
 import com.moco.dashboard.app.domain.AppStatus;
 import com.moco.dashboard.app.domain.AppVersion;
 import com.moco.dashboard.app.infrastructure.AppVersionRepository;
+import com.moco.dashboard.gateway.application.GatewayTokens;
 import com.moco.dashboard.render.Pem;
 import com.moco.dashboard.render.RenderClient;
 import com.moco.dashboard.render.RenderException;
@@ -38,16 +39,18 @@ public class WorkshopService {
     private final WorkshopEventRepository events;
     private final AppVersionRepository apps;
     private final RenderClient render;
+    private final GatewayTokens gatewayTokens;
     private final RenderProperties renderProps;
     private final WorkshopProperties props;
     private final Clock clock;
 
     public WorkshopService(WorkshopRepository workshops, WorkshopEventRepository events, AppVersionRepository apps, RenderClient render,
-                           RenderProperties renderProps, WorkshopProperties props, Clock clock) {
+                           GatewayTokens gatewayTokens, RenderProperties renderProps, WorkshopProperties props, Clock clock) {
         this.workshops = workshops;
         this.events = events;
         this.apps = apps;
         this.render = render;
+        this.gatewayTokens = gatewayTokens;
         this.renderProps = renderProps;
         this.props = props;
         this.clock = clock;
@@ -122,9 +125,11 @@ public class WorkshopService {
         String rootDir = app == null ? renderProps.appRootDir() : app.getRepoPath();
         Map<String, String> env = new LinkedHashMap<>();
         env.put("WORKSHOP_ID", w.getId());
-        env.put("APP_ID", app == null ? "container-skeleton" : app.getAppId());
+        String appId = app == null ? "container-skeleton" : app.getAppId();
+        env.put("APP_ID", appId);
         env.put("MOCO_GATEWAY_URL", renderProps.gatewayUrl());
-        env.put("MOCO_GATEWAY_TOKEN", "pending-gateway");
+        // 배포마다 새 토큰. 이전 토큰은 새 배포가 live가 될 때 폐기한다(tick).
+        env.put("MOCO_GATEWAY_TOKEN", gatewayTokens.issue(w.getId(), appId));
         env.put("MOCO_SESSION_PUBLIC_KEY", Pem.publicKey(renderProps.sessionPublicKey()));
         env.put("MOCO_RELEASE", app == null ? "container-skeleton-1" : app.getAppId() + "-" + app.getVersion());
         boolean retry = w.getRenderServiceId() != null;
@@ -212,8 +217,10 @@ public class WorkshopService {
                 String deploy = render.latestDeployStatus(w.getRenderServiceId());
                 if ("live".equals(deploy)) {
                     render.suspend(w.getRenderServiceId());
+                    int retired = gatewayTokens.retireOlder(w.getId());
                     WorkshopStatus from = w.moveTo(WorkshopStatus.READY, now);
-                    record(w, SYSTEM, "provisioned", from, WorkshopStatus.READY, null, null, "첫 배포 완료 → 끔");
+                    record(w, SYSTEM, "provisioned", from, WorkshopStatus.READY, null, null,
+                            "첫 배포 완료 → 끔" + (retired > 0 ? " · 이전 게이트웨이 토큰 " + retired + "개 폐기" : ""));
                 } else if (deploy.endsWith("failed") || "canceled".equals(deploy)) {
                     WorkshopStatus from = w.moveTo(WorkshopStatus.DRAFT, now);
                     record(w, SYSTEM, "provisioned", from, WorkshopStatus.DRAFT, null, null, "첫 배포 실패: " + deploy);

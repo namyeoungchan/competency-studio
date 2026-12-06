@@ -1,4 +1,5 @@
 import type { AppVersion } from '../apps/api';
+import { GatewayPanel } from '../gateway/GatewayPanel';
 import type { Workshop, WorkshopEvent } from './api';
 import { FLOW, STATUS, actions, nextAction } from './status';
 
@@ -15,6 +16,7 @@ export function WorkshopDetail(props: {
   onStart: () => void;
   onStop: () => void;
   onAutoSchedule: (v: boolean) => void;
+  onError: (e: unknown) => void;
 }) {
   const w = props.workshop;
   const can = actions(w.status);
@@ -99,6 +101,7 @@ export function WorkshopDetail(props: {
         켜기·끄기는 Render API resume·suspend를 부르고, 켠 뒤 health check를 통과해야 “진행 중”이 됩니다. 다른 워크숍
         서버에는 영향이 없습니다.
       </p>
+      <GatewayPanel workshopId={w.id} onError={props.onError} />
       <h3>기록</h3>
       <ul className="log">
         {props.events.map((e) => (

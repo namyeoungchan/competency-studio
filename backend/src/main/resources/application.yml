@@ -37,11 +37,30 @@ render:
   app-repo: ${RENDER_APP_REPO:https://github.com/namyeoungchan/competency-studio}
   app-branch: main
   app-root-dir: workshop-apps/container-skeleton/1
-  gateway-url: ${MOCO_GATEWAY_URL:https://gateway.invalid}
-  # 테스트용 공개키. 게이트웨이를 붙이면 게이트웨이의 세션 서명 공개키로 바꾼다.
+  # 컨테이너가 부르는 게이트웨이 주소 = 이 대시보드의 공개 주소
+  gateway-url: ${MOCO_GATEWAY_URL:http://localhost:8080}
+  # 참가자 세션 서명 공개키(Ed25519). gateway.session-private-key와 한 쌍이어야 한다(시작할 때 확인).
   session-public-key: "${MOCO_SESSION_PUBLIC_KEY:-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAf+VFvYWRzqBysV5kJMU2YVDetUmdBdNrhqkKSrezN98=
 -----END PUBLIC KEY-----}"
+gateway:
+  session-private-key: ${MOCO_SESSION_PRIVATE_KEY:}
+  session-ttl: PT12H
+  anthropic-api-key: ${ANTHROPIC_API_KEY:}
+  model: ${MOCO_AI_MODEL:claude-opus-5-5}
+  effort: ${MOCO_AI_EFFORT:low}
+  max-tokens: 8000
+  max-concurrent: 8
+  per-minute: 20
+  krw-per-usd: ${MOCO_KRW_PER_USD:1400}
+  # USD / 100만 토큰. 캐시 쓰기는 5분 캐시(입력 × 1.25). 요금표가 바뀌면 여기만 고친다(과거 기록은 저장된 단가 유지).
+  prices:
+    "[claude-opus-5-5]": { input: 4, output: 20, cache-read: 0.20, cache-write: 5 }
+    "[claude-opus-5]": { input: 5, output: 25, cache-read: 0.50, cache-write: 6.25 }
+    "[claude-opus-4-8]": { input: 5, output: 25, cache-read: 0.50, cache-write: 6.25 }
+    "[claude-sonnet-5-5]": { input: 2, output: 10, cache-read: 0.20, cache-write: 2.5 }
+    "[claude-haiku-5-5]": { input: 0.10, output: 0.50, cache-read: 0.01, cache-write: 0.125 }
+    "[claude-fable-5-1]": { input: 10, output: 50, cache-read: 0.25, cache-write: 12.5 }
 github:
   api-base: https://api.github.com
   token: ${GITHUB_TOKEN:}

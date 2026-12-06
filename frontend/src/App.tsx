@@ -153,6 +153,7 @@ export function App() {
                 onStart={() => run(current.id, () => ws.start(current.id), '켜기 요청')}
                 onStop={() => setStopping(current)}
                 onAutoSchedule={(v) => run(current.id, () => ws.setAutoSchedule(current.id, v), '자동 일정 변경')}
+                onError={fail}
               />
             )}
           </div>

@@ -34,6 +34,7 @@ public class TestSupport {
         public String deploy = "build_in_progress";
         public boolean healthy;
         public RenderException failNext;
+        public Map<String, String> lastEnv;
 
         private void maybeFail() {
             if (failNext != null) {
@@ -45,12 +46,14 @@ public class TestSupport {
 
         @Override public RenderService createWebService(String name, String plan, String rootDir, Map<String, String> env) {
             maybeFail();
+            lastEnv = env;
             calls.add("create " + name + " " + plan + " " + env.get("WORKSHOP_ID") + (rootDir.startsWith("workshop-apps/container-skeleton") ? "" : " " + rootDir));
             return new RenderService("srv-" + name, name, "not_suspended", "https://" + name + ".onrender.com", plan);
         }
 
         @Override public void redeploy(String id, String rootDir, Map<String, String> env) {
             maybeFail();
+            lastEnv = env;
             calls.add("redeploy " + id + " key-lines=" + env.get("MOCO_SESSION_PUBLIC_KEY").lines().count()
                     + (rootDir.startsWith("workshop-apps/container-skeleton") ? "" : " " + rootDir + " " + env.get("APP_ID")));
         }
@@ -80,6 +83,31 @@ public class TestSupport {
         }
 
         @Override public Run buildRun(String sha) { return run; }
+    }
+
+    /** 가짜 AI. 받은 요청(마스킹 후)을 남기고 정해 둔 응답을 돌려준다. */
+    public static class FakeAi implements com.moco.dashboard.gateway.application.AiClient {
+        public final List<Request> requests = new ArrayList<>();
+        public Result next = new Result("안녕하세요", "claude-opus-5-5", "end_turn", 1000, 500, 0, 0);
+        public AiException fail;
+
+        @Override public boolean configured() { return true; }
+
+        @Override public Result create(Request r) {
+            requests.add(r);
+            if (fail != null) {
+                throw fail;
+            }
+            return next;
+        }
+
+        @Override public long countTokens(Request r) { requests.add(r); return 42; }
+    }
+
+    @Bean
+    @Primary
+    public FakeAi fakeAi() {
+        return new FakeAi();
     }
 
     @Bean

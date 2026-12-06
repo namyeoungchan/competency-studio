@@ -80,7 +80,28 @@ public/…             브라우저로 내려가는 파일 (moco.json static으�
 | `POST /v1/forms/<form>/submit`, `GET /v1/forms/<form>/results` | 설문·투표 |
 | `GET /v1/sources/search?q=&ids=` · `POST /v1/sources/text` `{ refs }` | 소스 라이브러리 검색과 원문 (서버 쪽에서만) |
 
-`label`은 사용량을 기능별로 나눠 보는 이름(예: `recommendComps`)이다. 오류는 `{ code, message }`: `invalid_code`, `session_expired`, `budget_exceeded`, `rate_limited`, `prompt_too_large`, `masking_failed`, `output_invalid`, `closed`, `forbidden`.
+`label`은 사용량을 기능별로 나눠 보는 이름(예: `recommendComps`)이다. 오류는 `{ code, message }`:
+
+| 코드 | HTTP | 뜻 |
+|---|---|---|
+| `forbidden` | 401 | 게이트웨이 토큰이 없거나 폐기됨 |
+| `invalid_code` · `session_expired` | 401 | 참가 코드가 틀림 · 세션 서명·만료·워크숍 범위가 맞지 않음 |
+| `budget_exceeded` | 403 | 워크숍 AI 예산이 없거나 소진됨 |
+| `closed` | 409 | 진행 중(OPEN)인 워크숍이 아님 |
+| `prompt_too_large` | 413 | 프롬프트 20만 자 또는 문서 256KB 초과 |
+| `output_invalid` · `refused` | 422 | 응답이 스키마에 맞지 않거나 잘림 · AI가 답하지 않음 (둘 다 사용량은 기록) |
+| `rate_limited` | 429 | 참가자당 분당 호출 수, 워크숍 동시 호출 수, 제공자 한도 |
+| `masking_failed` | 500 | 마스킹 실패 — 외부로 보내지 않음 |
+| `upstream_failed` · `not_configured` | 502 · 503 | AI 제공자 오류 · 키 미설정 |
+
+### 구현 (운영 대시보드 `/v1/**`)
+
+- 게이트웨이는 운영 대시보드 백엔드 안에 있다(`backend/.../gateway`). 같은 Postgres에 사용량·참가 코드·앱 저장소를 둔다.
+- 토큰: 서버 배포마다 `mgw_…` 토큰을 새로 발급해 환경 변수로 넘기고 DB에는 SHA-256만 둔다. 새 배포가 live가 되면 이전 토큰을 폐기한다.
+- 세션: Ed25519(`MOCO_SESSION_PRIVATE_KEY`)로 서명, 12시간. 대시보드는 시작할 때 개인키·공개키가 한 쌍인지 확인한다. 틀린 참가 코드는 워크숍마다 분당 20번까지.
+- AI: 시스템 지시문 맨 앞에 고정 가드 → 마스킹 → 참가자당 분당 20회·워크숍당 동시 8건 → Anthropic(공식 Java SDK, 모델 `MOCO_AI_MODEL`, effort `MOCO_AI_EFFORT`) → JSON이면 스키마 검증 → `usage_records`에 토큰·단가·환율·원화 요금·마스킹 건수 기록. `/v1/forms`·`/v1/sources`는 아직 없다.
+- 운영자 화면: 워크숍 상세에서 참가 코드 발급·CSV, 참가자·일차·앱·기능·모델별 사용량과 요금, 예산 사용률(80% 주의, 100% 차단 — 감사 기록에 남음).
+
 
 ## 남는 위험
 
