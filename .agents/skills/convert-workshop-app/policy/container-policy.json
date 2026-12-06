@@ -1,0 +1,15 @@
+{
+  "version": "1",
+  "limits": { "maxTotalBytes": 52428800, "maxFiles": 5000, "maxFileBytes": 10485760, "maxImageMB": 800 },
+  "baseImages": [
+    "node:22-alpine", "node:22-slim", "node:20-alpine",
+    "python:3.12-slim", "python:3.12-alpine",
+    "nginx:1.27-alpine", "gcr.io/distroless/nodejs22-debian12"
+  ],
+  "forbiddenFiles": [".env", ".env.local", ".npmrc", ".pypirc", "id_rsa", "id_ed25519", "*.pem", "*.key", "*.p12", "*.pfx"],
+  "gatewayEnv": ["PORT", "WORKSHOP_ID", "APP_ID", "MOCO_GATEWAY_URL", "MOCO_GATEWAY_TOKEN", "MOCO_SESSION_PUBLIC_KEY", "MOCO_RELEASE"],
+  "forbiddenEnv": ["ANTHROPIC_API_KEY", "RENDER_API_KEY", "DATABASE_URL", "OPENAI_API_KEY"],
+  "health": "/healthz",
+  "capabilities": ["ai", "data", "forms", "sources"],
+  "plans": ["starter", "standard", "pro"]
+}

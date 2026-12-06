@@ -13,7 +13,10 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_check as ac  # noqa: E402
 
-POLICY = json.loads((Path(__file__).resolve().parents[1] / "docs/apps/container-policy.json").read_text(encoding="utf-8"))
+# 저장소에서는 docs/apps/, 스킬 폴더(convert-workshop-app)에 복사된 경우에는 옆의 policy/에서 읽는다
+_BASE = Path(__file__).resolve().parents[1]
+POLICY_PATH = next(p for p in (_BASE / "docs/apps/container-policy.json", _BASE / "policy/container-policy.json") if p.exists())
+POLICY = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
 TEXT_EXT = {".js", ".mjs", ".cjs", ".ts", ".json", ".html", ".htm", ".css", ".md", ".txt", ".py", ".yml", ".yaml", ".toml", ".svg", ".sh", ""}
 SERVER_EXT = {".js", ".mjs", ".cjs", ".ts", ".py"}
 SECRET_NAME = re.compile(r"(?i)(key|secret|token|passw(or)?d)")

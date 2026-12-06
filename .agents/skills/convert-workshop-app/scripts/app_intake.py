@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Workshop app intake: local dashboard + security scan + hand-off to the agent (convert-workshop-app skill).
 
-  python3 scripts/app_intake.py serve [--port 8765]        dashboard on 127.0.0.1 (prints the URL with its token)
-  python3 scripts/app_intake.py wait --for upload           block until a zip is uploaded, print the job
-  python3 scripts/app_intake.py wait <job> --for plan       block until the operator picks what to fix
-  python3 scripts/app_intake.py show <job>                  findings and paths for the agent
-  python3 scripts/app_intake.py add-finding <job> --severity high --title ... [--file f --line n --detail ... --fix ... --no-fix]
-  python3 scripts/app_intake.py stage <job> <stage> [--note ...]
-  python3 scripts/app_intake.py log <job> <message>
-  python3 scripts/app_intake.py package <job> <app-dir>     container_check, then out/<id>-<version>.zip
+  python3 <skill>/scripts/app_intake.py serve [--port 8765]   dashboard on 127.0.0.1 (prints the URL with its token)
+  python3 <skill>/scripts/app_intake.py wait --for upload      block until a zip is uploaded, print the job
+  python3 <skill>/scripts/app_intake.py wait <job> --for plan  block until the operator picks what to fix
+  python3 <skill>/scripts/app_intake.py show <job>             findings and paths for the agent
+  python3 <skill>/scripts/app_intake.py add-finding <job> --severity high --title ... [--file f --line n --detail ... --fix ... --no-fix]
+  python3 <skill>/scripts/app_intake.py stage <job> <stage> [--note ...]
+  python3 <skill>/scripts/app_intake.py log <job> <message>
+  python3 <skill>/scripts/app_intake.py package <job> <app-dir>  container_check, then out/<id>-<version>.zip
 
-Everything stays under .app-intake/ (git-ignored). Uploaded code is only read, never executed by this script.
+Works from any folder. Jobs live in ./.app-intake (or APP_INTAKE_DIR), which ignores itself for git.
+The studio link on the dashboard comes from MOCO_STUDIO_URL. Python 3.9+, standard library only.
+Uploaded code is only read, never executed by this script.
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ import fnmatch
 import hashlib
 import io
 import json
+import os
 import re
 import secrets
 import sys
@@ -28,14 +31,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
 import app_check as ac  # noqa: E402
 import container_check as cc  # noqa: E402
 
-WORK = ROOT / ".app-intake"
-PAGE = ROOT / ".agents/skills/convert-workshop-app/assets/dashboard.html"
-STUDIO_URL = "https://moco-dashboard.onrender.com"
+WORK = Path(os.environ.get("APP_INTAKE_DIR") or Path.cwd() / ".app-intake").resolve()
+PAGE = SKILL / "assets/dashboard.html"
+STUDIO_URL = os.environ.get("MOCO_STUDIO_URL", "https://moco-dashboard.onrender.com")
 MAX_UPLOAD = 60 * 1024 * 1024
 MAX_FILES = 5000
 STAGES = ["uploaded", "scanned", "reviewing", "reviewed", "planned", "converting", "checking", "done", "failed"]
@@ -312,7 +315,7 @@ def scan(src: Path, files: list[str], problems: list[str]) -> tuple[list[dict], 
 # ---------------------------------------------------------------- jobs
 
 def create_job(data: bytes, filename: str) -> dict:
-    WORK.mkdir(exist_ok=True)
+    ensure_work()
     job = "j" + time.strftime("%m%d%H%M%S") + secrets.token_hex(2)
     d = WORK / job
     (d / "src").mkdir(parents=True)
@@ -347,6 +350,8 @@ def list_jobs() -> list[dict]:
         return []
     out = []
     for d in sorted(WORK.iterdir(), reverse=True):
+        if not d.is_dir():
+            continue
         st = read_json(d / "state.json")
         if st:
             out.append({k: st.get(k) for k in ("id", "file", "stage", "createdAt")} | {"counts": counts(read_json(d / "findings.json", []))})
@@ -471,10 +476,20 @@ def make_handler(token: str):
     return H
 
 
+def ensure_work():
+    """작업 폴더를 만들고 스스로 git에서 빠지게 한다 (프로젝트 .gitignore를 건드리지 않음)."""
+    WORK.mkdir(parents=True, exist_ok=True)
+    ignore = WORK / ".gitignore"
+    if not ignore.exists():
+        ignore.write_text("# 올린 zip·변환 결과 (고객 자료가 있을 수 있음). 커밋하지 않음\n*\n", encoding="utf-8")
+
+
 def cmd_serve(a):
+    ensure_work()
     token = secrets.token_urlsafe(18)
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(token))
     print(f"앱 점검 대시보드: http://127.0.0.1:{a.port}/?t={token}", flush=True)
+    print(f"작업 폴더: {WORK}", flush=True)
     srv.serve_forever()
 
 
