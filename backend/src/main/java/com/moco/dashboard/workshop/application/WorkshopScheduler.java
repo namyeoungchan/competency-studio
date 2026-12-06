@@ -37,6 +37,11 @@ public class WorkshopScheduler {
             }
         }
         try {
+            domains.sweepLeftovers();
+        } catch (RuntimeException e) {
+            LOG.warn("DNS 정리 확인 실패: {}", e.getMessage());
+        }
+        try {
             domains.retryWaiting("자동 일정");
         } catch (RuntimeException e) {
             LOG.warn("주소 다시 연결 실패: {}", e.getMessage());

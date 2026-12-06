@@ -100,16 +100,19 @@ class WorkshopDomainsTest {
     }
 
     @Test
-    @DisplayName("이름을 바꾸면 이전 CNAME·도메인은 지우고 새 이름으로 연결, 진행 중에는 못 바꿈")
+    @DisplayName("이름을 바꾸면 Render 도메인만 떼고 이전 CNAME은 남겨 정리 목록에 적음, 진행 중에는 못 바꿈")
     void renameCleansUpAndFreezesWhileLive() {
         create("ws-a");
         workshops.provision("ws-a", "ops", null);
         domains.assign("ws-a", "old-name", "ops");
         domains.assign("ws-a", "new-name", "ops");
-        assertThat(dns.records).containsOnlyKeys("new-name.psicompass.test");
+        assertThat(dns.records).containsOnlyKeys("old-name.psicompass.test", "new-name.psicompass.test");
+        assertThat(dns.writes).noneMatch(x -> x.startsWith("DELETE"));
         assertThat(render.calls).contains("remove-domain srv-ws-a old-name.psicompass.test", "add-domain srv-ws-a new-name.psicompass.test");
+        assertThat(domains.openLeftovers()).extracting("name").containsExactly("old-name.psicompass.test");
         domains.assign("ws-a", "", "ops");
-        assertThat(dns.records).isEmpty();
+        assertThat(dns.records).hasSize(2);
+        assertThat(domains.openLeftovers()).hasSize(2);
         assertThat(workshops.get("ws-a").getSubdomain()).isNull();
 
         render.deploy = "live";

@@ -67,4 +67,6 @@ export const retryDomain = (id: string) => api<Workshop>('POST', `/api/workshops
 export const settings = () => api<Settings>('GET', '/api/settings');
 export const deleteWorkshop = (id: string, confirmId: string, reason: string) =>
   api<Workshop>('DELETE', `/api/workshops/${id}`, { confirmId, reason });
+export type Leftover = { name: string; target: string; workshopId: string; createdAt: string };
+export const dnsLeftovers = () => api<Leftover[]>('GET', '/api/dns/leftovers');
 export const workshopEvents = (id: string) => api<WorkshopEvent[]>('GET', `/api/workshops/${id}/events`);

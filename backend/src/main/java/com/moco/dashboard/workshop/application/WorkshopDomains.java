@@ -1,6 +1,8 @@
 package com.moco.dashboard.workshop.application;
 
 import com.moco.dashboard.dns.DnsException;
+import com.moco.dashboard.dns.DnsLeftover;
+import com.moco.dashboard.dns.DnsLeftoverRepository;
 import com.moco.dashboard.dns.DnsProperties;
 import com.moco.dashboard.dns.DnsZone;
 import com.moco.dashboard.dns.Route53Client;
@@ -23,8 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 워크숍 참가 주소(<이름>.<기본 도메인>). 연결 = Render 커스텀 도메인 + Route 53 CNAME(→ 워크숍 서버 onrender 주소).
- * 같은 이름에 다른 레코드가 있으면 덮어쓰지 않고 실패로 둔다. 지울 때는 대시보드가 만든 값과 같은 CNAME만 지워,
- * 서비스가 없어진 뒤 이름만 남아 남이 가로채는 일(서브도메인 탈취)을 막는다.
+ * 같은 이름에 다른 레코드가 있으면 덮어쓰지 않고 실패로 둔다. 대시보드는 DNS 레코드를 지우지 않는다: 주소를 뗄 때는 Render 도메인만 떼고
+ * 남은 CNAME을 dns_leftovers에 적는다. 그 CNAME이 가리키는 Render 서버는 DNS 관리자가 레코드를 지울 때까지 지우지 않아
+ * 이름만 남아 남이 가로채는 일(서브도메인 탈취)을 막는다.
  */
 @Service
 public class WorkshopDomains {
@@ -42,16 +45,18 @@ public class WorkshopDomains {
     private final Route53Client route53;
     private final DnsProperties dns;
     private final DnsZone zone;
+    private final DnsLeftoverRepository leftovers;
     private final Clock clock;
 
     public WorkshopDomains(WorkshopRepository workshops, WorkshopEventRepository events, RenderClient render, Route53Client route53,
-                           DnsProperties dns, DnsZone zone, Clock clock) {
+                           DnsProperties dns, DnsZone zone, DnsLeftoverRepository leftovers, Clock clock) {
         this.workshops = workshops;
         this.events = events;
         this.render = render;
         this.route53 = route53;
         this.dns = dns;
         this.zone = zone;
+        this.leftovers = leftovers;
         this.clock = clock;
     }
 
@@ -183,23 +188,66 @@ public class WorkshopDomains {
     }
 
     /**
-     * 주소를 뗀다. DNS(CNAME)를 먼저 지우고 Render 도메인을 나중에 뗀다: DNS 삭제가 막히면 Render 쪽은 그대로 두어
-     * 주소가 반쯤 끊긴 상태가 되지 않게 한다. CNAME은 이 서버를 가리키는 것만 지운다.
+     * 주소를 뗀다. DNS는 지우지 않는다: 이 서버를 가리키는 CNAME이 남아 있으면 "정리할 DNS"로 적고, Render 도메인만 뗀다.
+     * DNS 조회가 안 되면(Zone 미설정) 남은 레코드가 있을 수 있다고 보고 똑같이 적는다.
      */
     private void disconnect(Workshop w) {
         String fqdn = dns.fqdn(w.getSubdomain());
-        java.util.Optional<String> z = zone.zoneId();
-        if (z.isPresent() && w.getRenderUrl() != null) {
+        if (w.getRenderUrl() != null) {
             String target = URI.create(w.getRenderUrl()).getHost();
-            for (Route53Client.DnsRecord r : route53.records(z.get(), fqdn)) {
-                if ("CNAME".equals(r.type()) && r.values().equals(List.of(target))) {
-                    route53.delete(z.get(), r);
-                }
+            java.util.Optional<String> z = zone.zoneId();
+            boolean remains = z.isEmpty() || route53.records(z.get(), fqdn).stream()
+                    .anyMatch(r -> "CNAME".equals(r.type()) && r.values().equals(List.of(target)));
+            if (remains && !leftovers.existsByNameAndResolvedAtIsNull(fqdn)) {
+                leftovers.save(new DnsLeftover(fqdn, target, w.getRenderServiceId(), w.getId(), clock.instant()));
+                record(w, "자동 일정", "DNS 정리 필요: " + fqdn + " CNAME → " + target + " (DNS 관리자가 지우면 서버 정리)");
             }
         }
         if (w.getRenderServiceId() != null) {
             render.removeCustomDomain(w.getRenderServiceId(), fqdn);
         }
+    }
+
+    /** 이 서버를 가리키는 정리 안 된 CNAME이 있는지 (있으면 서버를 지우지 않고 꺼 둔다). */
+    public boolean heldByDns(String renderServiceId) {
+        return renderServiceId != null && leftovers.existsByRenderServiceIdAndResolvedAtIsNull(renderServiceId);
+    }
+
+    /** 정리할 DNS 목록 (화면용). */
+    public List<DnsLeftover> openLeftovers() {
+        return leftovers.findByResolvedAtIsNullOrderByIdAsc();
+    }
+
+    /**
+     * 스케줄러가 부른다: DNS 관리자가 CNAME을 지웠는지 확인하고, 지웠으면 정리 완료로 표시한다.
+     * 삭제된 워크숍의 서버를 더 이상 가리키는 이름이 없으면 그 서버를 지운다.
+     */
+    @Transactional(noRollbackFor = {RenderException.class, DnsException.class})
+    public int sweepLeftovers() {
+        java.util.Optional<String> z = zone.zoneId();
+        if (z.isEmpty()) {
+            return 0;
+        }
+        int resolved = 0;
+        for (DnsLeftover l : leftovers.findByResolvedAtIsNullOrderByIdAsc()) {
+            boolean gone = route53.records(z.get(), l.getName()).stream()
+                    .noneMatch(r -> "CNAME".equals(r.type()) && r.values().equals(List.of(l.getTarget())));
+            if (!gone) {
+                continue;
+            }
+            l.resolve(clock.instant());
+            resolved++;
+            Workshop w = workshops.findById(l.getWorkshopId()).orElse(null);
+            if (w != null) {
+                record(w, "자동 일정", "DNS 정리 확인: " + l.getName() + " 레코드가 지워짐");
+            }
+            if (w != null && w.getStatus() == WorkshopStatus.DELETED && l.getRenderServiceId() != null
+                    && !leftovers.existsByRenderServiceIdAndResolvedAtIsNull(l.getRenderServiceId())) {
+                render.deleteService(l.getRenderServiceId());
+                record(w, "자동 일정", "주소를 가리키는 DNS가 없어져 꺼 두었던 서버 " + l.getRenderServiceId() + " 삭제");
+            }
+        }
+        return resolved;
     }
 
     private List<String> reserved() {

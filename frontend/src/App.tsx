@@ -29,6 +29,7 @@ export function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [view, setView] = useState<View>('workshops');
   const [apps, setApps] = useState<AppVersion[]>([]);
+  const [leftovers, setLeftovers] = useState<ws.Leftover[]>([]);
   const [fast, setFast] = useState(false);
   const [cfg, setCfg] = useState<ws.Settings>({ baseDomain: '', dnsConfigured: false });
 
@@ -46,9 +47,10 @@ export function App() {
   const clearToast = useCallback(() => setToast(null), []);
 
   const refresh = useCallback(async () => {
-    const [items, appList] = await Promise.all([ws.listWorkshops(), listApps()]);
+    const [items, appList, left] = await Promise.all([ws.listWorkshops(), listApps(), ws.dnsLeftovers()]);
     setList(items);
     setApps(appList);
+    setLeftovers(left);
     setFast(items.some((w) => transitional(w.status)));
     // 선택은 사용자가 고른 값을 지킨다. 늦게 끝난 새로 고침이 선택을 되돌리지 않게 함수형 갱신만 쓴다.
     setSelected((cur) => (cur && items.some((w) => w.id === cur) ? cur : (items[0]?.id ?? null)));
@@ -175,6 +177,7 @@ export function App() {
         ) : (
           <WorkshopsView
             workshops={list}
+            leftovers={leftovers}
             selected={selected}
             busy={busy}
             onSelect={setSelected}

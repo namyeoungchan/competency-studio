@@ -105,16 +105,7 @@ public class TestSupport {
             records.put(name, new DnsRecord(name, "CNAME", 300, List.of(target)));
         }
 
-        /** true면 DELETE를 IAM 권한 없음(403)처럼 거부한다. */
-        public boolean denyDelete;
 
-        @Override public void delete(String zone, DnsRecord r) {
-            if (denyDelete) {
-                throw new com.moco.dashboard.dns.DnsException(403, "not authorized to perform: route53:ChangeResourceRecordSets");
-            }
-            writes.add("DELETE " + r.name());
-            records.remove(r.name());
-        }
 
         @Override public java.util.Optional<String> findZone(String domain) {
             if (discoverable == null) {

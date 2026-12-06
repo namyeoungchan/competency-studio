@@ -3,7 +3,8 @@ import { cx } from '../../shared/cx';
 import { range } from '../../shared/format';
 import { PlusIcon, SearchIcon } from '../../shared/icons';
 import { Button, Card, Empty, Switch, inputClass } from '../../shared/ui';
-import type { Workshop } from './api';
+import type { Leftover, Workshop } from './api';
+import { LeftoverBanner } from './LeftoverBanner';
 import { StatusBadge, StatusDot } from './StatusBadge';
 import { WorkshopDetail, type DetailProps } from './WorkshopDetail';
 import { actions, type Status } from './status';
@@ -26,6 +27,7 @@ export function WorkshopsView(props: {
   onToggle: (w: Workshop) => void;
   onCreate: () => void;
   detail: Omit<DetailProps, 'onBack'> | null;
+  leftovers: Leftover[];
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -48,6 +50,7 @@ export function WorkshopsView(props: {
             새 워크숍
           </Button>
         </div>
+        <LeftoverBanner items={props.leftovers} />
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="-mx-1 flex gap-1 overflow-x-auto px-1" data-tour="filters">
             {FILTERS.map((f) => {

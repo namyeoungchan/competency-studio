@@ -179,7 +179,8 @@ public class WorkshopService {
     }
 
     /**
-     * 워크숍 삭제 (대기·종료·등록 상태만). 순서: 주소 떼기 → Render 서비스 삭제 → 게이트웨이 토큰 폐기 → 참가 코드·참가자 저장 데이터 삭제.
+     * 워크숍 삭제 (대기·종료·등록 상태만). 순서: 주소 떼기 → Render 서비스 삭제(남은 DNS가 가리키면 꺼 두기) → 게이트웨이 토큰 폐기
+     * → 참가 코드·참가자 저장 데이터 삭제.
      * 외부 정리가 하나라도 실패하면 상태를 바꾸지 않고 멈춘다(지워진 서버를 가리키는 주소가 남지 않게).
      * AI 사용량·감사 기록은 정산을 위해 남기고, 워크숍은 목록에서만 사라진다.
      */
@@ -193,15 +194,25 @@ public class WorkshopService {
             throw new InvalidStateException("지금 상태(" + w.getStatus() + ")에서는 삭제할 수 없음 — 먼저 서버를 끄거나 준비가 끝나길 기다림");
         }
         domains.release(w, actor);
-        if (w.getRenderServiceId() != null) {
+        String serverNote;
+        if (w.getRenderServiceId() == null) {
+            serverNote = "서버 없음";
+        } else if (domains.heldByDns(w.getRenderServiceId())) {
+            // 대시보드는 DNS를 지우지 않는다. 남은 CNAME이 이 서버를 가리키는 동안은 이름을 지키려고 서버를 지우지 않고 꺼 둔다.
+            if (!render.get(w.getRenderServiceId()).isSuspended()) {
+                render.suspend(w.getRenderServiceId());
+            }
+            serverNote = "서버 " + w.getRenderServiceId() + " 꺼 둠(남은 DNS 정리 후 자동 삭제)";
+        } else {
             render.deleteService(w.getRenderServiceId());
+            serverNote = "서버 " + w.getRenderServiceId() + " 삭제";
         }
         gatewayTokens.revokeAll(id);
         long removedCodes = codes.deleteByWorkshopId(id);
         long removedDocs = documents.deleteByWorkshopId(id);
         WorkshopStatus from = w.moveTo(WorkshopStatus.DELETED, clock.instant());
         record(w, actor, "delete", from, WorkshopStatus.DELETED, reason == null || reason.isBlank() ? null : reason.strip(), null,
-                "삭제 — 서버 " + (w.getRenderServiceId() == null ? "없음" : w.getRenderServiceId() + " 삭제") + ", 참가 코드 " + removedCodes
+                "삭제 — " + serverNote + ", 참가 코드 " + removedCodes
                         + "개·저장 데이터 " + removedDocs + "건 삭제, 사용량·기록은 보관");
         return w;
     }

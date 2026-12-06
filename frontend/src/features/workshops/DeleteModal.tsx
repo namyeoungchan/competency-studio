@@ -34,9 +34,15 @@ export function DeleteModal(props: {
           </p>
           <div className="grid gap-2 rounded-xl bg-zinc-50 p-3.5 text-[13px] dark:bg-zinc-800/50">
             <p>
-              <b className="text-red-600">지워짐</b> · 워크숍 서버, 참가 주소{w.subdomain ? ` (${w.subdomain})` : ''},
-              참가 코드, 참가자 저장 데이터
+              <b className="text-red-600">지워짐</b> · 참가 코드, 참가자 저장 데이터, 게이트웨이 토큰
+              {w.subdomain ? ', 참가 주소 연결(Render)' : ', 워크숍 서버'}
             </p>
+            {w.subdomain && (
+              <p>
+                <b className="text-amber-600">DNS 정리 대기</b> · {w.subdomain} CNAME은 지우지 않습니다. 주소 보호를
+                위해 서버는 꺼 두고, DNS 관리자가 레코드를 지우면 자동으로 지워집니다.
+              </p>
+            )}
             <p>
               <b className="text-zinc-900 dark:text-white">남음</b> · AI 사용량·요금 기록, 작업 기록 (정산용). 필요하면
               지우기 전에 사용량 CSV를 받아 두세요.

@@ -122,6 +122,15 @@ public class WorkshopController {
         return java.util.Map.of("dns", zone.status(), "retried", retried);
     }
 
+    public record LeftoverView(String name, String target, String workshopId, java.time.Instant createdAt) {
+    }
+
+    /** DNS 관리자가 지워야 할 CNAME 목록 (대시보드는 DNS를 지우지 않음). */
+    @GetMapping("/dns/leftovers")
+    public List<LeftoverView> leftovers() {
+        return domains.openLeftovers().stream().map(l -> new LeftoverView(l.getName(), l.getTarget(), l.getWorkshopId(), l.getCreatedAt())).toList();
+    }
+
     @PostMapping("/workshops/{id}/domain/retry")
     public WorkshopView retryDomain(@PathVariable String id, Principal who) {
         return WorkshopView.of(domains.retry(id, who.getName()));
