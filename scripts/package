@@ -16,7 +16,7 @@ mkdir -p release
 cp "${jars[0]}" "$stage/app.jar"
 cp -R frontend/dist "$stage/web"
 printf '%s\n' "$commit" > "$stage/REVISION"
-name="moco-$commit.tar.gz"
+name="psi-workshop-dashboard-$commit.tar.gz"
 tar -czf "$stage/$name" -C "$stage" app.jar web REVISION
 (cd "$stage" && sha256sum "$name" > "$name.sha256")
 mv "$stage/$name" "$stage/$name.sha256" release/

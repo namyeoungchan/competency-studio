@@ -1,1 +1,1 @@
-rootProject.name = "moco-dashboard"
+rootProject.name = "psi-workshop-dashboard"

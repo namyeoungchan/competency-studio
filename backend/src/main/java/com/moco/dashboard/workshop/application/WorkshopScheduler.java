@@ -17,11 +17,13 @@ public class WorkshopScheduler {
     private final WorkshopRepository workshops;
     private final WorkshopService service;
     private final AppService apps;
+    private final WorkshopDomains domains;
 
-    public WorkshopScheduler(WorkshopRepository workshops, WorkshopService service, AppService apps) {
+    public WorkshopScheduler(WorkshopRepository workshops, WorkshopService service, AppService apps, WorkshopDomains domains) {
         this.workshops = workshops;
         this.service = service;
         this.apps = apps;
+        this.domains = domains;
     }
 
     @Scheduled(fixedDelayString = "${workshop.tick:PT1M}", initialDelayString = "PT20S")
@@ -32,6 +34,13 @@ public class WorkshopScheduler {
                 service.tick(w.getId());
             } catch (RuntimeException e) {
                 LOG.warn("tick {} 실패: {}", w.getId(), e.getMessage());
+            }
+        }
+        for (var w : workshops.findByDomainStatus(WorkshopDomains.PENDING)) {
+            try {
+                domains.check(w.getId());
+            } catch (RuntimeException e) {
+                LOG.warn("주소 확인 {} 실패: {}", w.getId(), e.getMessage());
             }
         }
         for (Long id : apps.pendingBuilds()) {

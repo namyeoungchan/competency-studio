@@ -9,7 +9,7 @@ server:
         secure: ${COOKIE_SECURE:true}
 spring:
   application:
-    name: moco-dashboard
+    name: psi-workshop-dashboard
   datasource:
     url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:5432/moco}
     username: ${JDBC_DATABASE_USERNAME:moco}
@@ -34,7 +34,7 @@ render:
   api-key: ${RENDER_API_KEY:}
   owner-id: ${RENDER_OWNER_ID:}
   region: singapore
-  app-repo: ${RENDER_APP_REPO:https://github.com/namyeoungchan/competency-studio}
+  app-repo: ${RENDER_APP_REPO:https://github.com/psicompass-sys/psi-workshop-dashboard}
   app-branch: main
   app-root-dir: workshop-apps/container-skeleton/1
   # 컨테이너가 부르는 게이트웨이 주소 = 이 대시보드의 공개 주소
@@ -61,10 +61,17 @@ gateway:
     "[claude-sonnet-5-5]": { input: 2, output: 10, cache-read: 0.20, cache-write: 2.5 }
     "[claude-haiku-5-5]": { input: 0.10, output: 0.50, cache-read: 0.01, cache-write: 0.125 }
     "[claude-fable-5-1]": { input: 10, output: 50, cache-read: 0.25, cache-write: 12.5 }
+dns:
+  # 워크숍 참가 주소 <이름>.<base-domain>. 키는 이 호스팅 영역의 레코드만 바꿀 수 있는 IAM 사용자 것.
+  base-domain: ${MOCO_BASE_DOMAIN:psicompass.com}
+  hosted-zone-id: ${ROUTE53_HOSTED_ZONE_ID:}
+  aws-access-key-id: ${AWS_ACCESS_KEY_ID:}
+  aws-secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
+  reserved: [www, api, admin, app, apps, mail, smtp, imap, pop, ftp, ns, ns1, ns2, dev, stage, staging, test, qa, beta, demo, ops, dashboard, static, cdn, assets, img, blog, help, support, status, auth, login, sso, vpn, m, mobile]
 github:
   api-base: https://api.github.com
   token: ${GITHUB_TOKEN:}
-  repo: ${GITHUB_REPO:namyeoungchan/competency-studio}
+  repo: ${GITHUB_REPO:psicompass-sys/psi-workshop-dashboard}
   branch: main
   build-workflow: app-build.yml
 workshop:

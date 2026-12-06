@@ -40,17 +40,19 @@ public class WorkshopService {
     private final AppVersionRepository apps;
     private final RenderClient render;
     private final GatewayTokens gatewayTokens;
+    private final WorkshopDomains domains;
     private final RenderProperties renderProps;
     private final WorkshopProperties props;
     private final Clock clock;
 
     public WorkshopService(WorkshopRepository workshops, WorkshopEventRepository events, AppVersionRepository apps, RenderClient render,
-                           GatewayTokens gatewayTokens, RenderProperties renderProps, WorkshopProperties props, Clock clock) {
+                           GatewayTokens gatewayTokens, WorkshopDomains domains, RenderProperties renderProps, WorkshopProperties props, Clock clock) {
         this.workshops = workshops;
         this.events = events;
         this.apps = apps;
         this.render = render;
         this.gatewayTokens = gatewayTokens;
+        this.domains = domains;
         this.renderProps = renderProps;
         this.props = props;
         this.clock = clock;
@@ -114,7 +116,7 @@ public class WorkshopService {
      * draft → provisioning: Render 서비스를 만든다. 첫 배포가 끝나면 스케줄러가 끄고 ready로 바꾼다.
      * 이전 첫 배포가 실패해 서비스가 이미 있으면 새로 만들지 않고 환경 변수를 고쳐 다시 배포한다.
      */
-    @Transactional(noRollbackFor = RenderException.class)
+    @Transactional(noRollbackFor = {RenderException.class, com.moco.dashboard.dns.DnsException.class})
     public Workshop provision(String id, String actor, String key) {
         Workshop w = get(id);
         if (seen(key)) {
@@ -147,6 +149,9 @@ public class WorkshopService {
         WorkshopStatus from = w.moveTo(WorkshopStatus.PROVISIONING, clock.instant());
         record(w, actor, "provision", from, WorkshopStatus.PROVISIONING, null, key,
                 (retry ? "환경 변수 갱신 후 다시 배포 " : "Render 서비스 생성 ") + w.getRenderServiceId() + " · " + rootDir);
+        if (w.getSubdomain() != null && !WorkshopDomains.VERIFIED.equals(w.getDomainStatus())) {
+            domains.connect(w, actor);
+        }
         return w;
     }
 

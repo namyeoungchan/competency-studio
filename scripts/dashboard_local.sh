@@ -10,4 +10,4 @@ export COOKIE_SECURE=false DASHBOARD_WEB_DIR="file:$PWD/frontend/dist/" PORT="${
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}"
 [[ -f frontend/dist/index.html ]] || (cd frontend && npm run build)
 (cd backend && ./gradlew --no-daemon -q bootJar)
-exec "$JAVA_HOME/bin/java" -jar backend/build/libs/moco-dashboard-0.1.0.jar
+exec "$JAVA_HOME/bin/java" -jar backend/build/libs/psi-workshop-dashboard-0.1.0.jar

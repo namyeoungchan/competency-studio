@@ -15,6 +15,9 @@ export type Workshop = {
   renderServiceId: string | null;
   renderUrl: string | null;
   appVersionId: number | null;
+  subdomain: string | null;
+  domainStatus: 'PENDING' | 'VERIFIED' | 'FAILED' | null;
+  domainNote: string | null;
   updatedAt: string;
 };
 
@@ -30,7 +33,17 @@ export type WorkshopEvent = {
   result: string;
 };
 
-export type NewWorkshop = Omit<Workshop, 'status' | 'renderServiceId' | 'renderUrl' | 'appVersionId' | 'updatedAt'>;
+export type NewWorkshop = Omit<
+  Workshop,
+  | 'status'
+  | 'renderServiceId'
+  | 'renderUrl'
+  | 'appVersionId'
+  | 'subdomain'
+  | 'domainStatus'
+  | 'domainNote'
+  | 'updatedAt'
+>;
 
 const key = () => ({ 'Idempotency-Key': crypto.randomUUID() });
 
@@ -44,4 +57,8 @@ export const stop = (id: string, reason: string) =>
   api<Workshop>('POST', `/api/workshops/${id}/stop`, { reason }, key());
 export const assignApp = (id: string, appVersionId: number) =>
   api<Workshop>('POST', `/api/workshops/${id}/app`, { appVersionId });
+export const setDomain = (id: string, subdomain: string) =>
+  api<Workshop>('PUT', `/api/workshops/${id}/domain`, { subdomain });
+export type Settings = { baseDomain: string; dnsConfigured: boolean };
+export const settings = () => api<Settings>('GET', '/api/settings');
 export const workshopEvents = (id: string) => api<WorkshopEvent[]>('GET', `/api/workshops/${id}/events`);

@@ -62,8 +62,9 @@ public class HttpRenderClient implements RenderClient {
 
     @Override
     public void redeploy(String serviceId, String rootDir, Map<String, String> env) {
+        // 레포를 옮겼을 때도 이전 서비스가 새 레포에서 빌드하도록 레포·브랜치를 함께 맞춘다.
         http.patch().uri("/services/{id}", serviceId).contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("rootDir", rootDir)).retrieve().toBodilessEntity();
+                .body(Map.of("rootDir", rootDir, "repo", props.appRepo(), "branch", props.appBranch())).retrieve().toBodilessEntity();
         http.put().uri("/services/{id}/env-vars", serviceId).contentType(MediaType.APPLICATION_JSON)
                 .body(env.entrySet().stream().map(e -> Map.of("key", e.getKey(), "value", e.getValue())).toList())
                 .retrieve().toBodilessEntity();
@@ -120,6 +121,50 @@ public class HttpRenderClient implements RenderClient {
             Thread.currentThread().interrupt();
             return false;
         }
+    }
+
+    @Override
+    public void addCustomDomain(String serviceId, String name) {
+        if (findCustomDomain(serviceId, name) != null) {
+            return;
+        }
+        http.post().uri("/services/{id}/custom-domains", serviceId).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("name", name)).retrieve().toBodilessEntity();
+    }
+
+    @Override
+    public String customDomainStatus(String serviceId, String name) {
+        Map<String, Object> d = findCustomDomain(serviceId, name);
+        if (d == null) {
+            return null;
+        }
+        String status = text(d, "verificationStatus");
+        if (!"verified".equals(status)) {
+            try {
+                http.post().uri("/services/{id}/custom-domains/{name}/verify", serviceId, name).retrieve().toBodilessEntity();
+            } catch (RenderException e) {
+                // DNS가 아직 퍼지지 않았으면 실패한다. 다음 확인 때 다시 요청한다.
+            }
+        }
+        return status;
+    }
+
+    @Override
+    public void removeCustomDomain(String serviceId, String name) {
+        if (findCustomDomain(serviceId, name) != null) {
+            http.delete().uri("/services/{id}/custom-domains/{name}", serviceId, name).retrieve().toBodilessEntity();
+        }
+    }
+
+    private Map<String, Object> findCustomDomain(String serviceId, String name) {
+        List<Map<String, Object>> res = http.get().uri("/services/{id}/custom-domains?name={name}&limit=20", serviceId, name).retrieve().body(ARR);
+        for (Map<String, Object> item : res == null ? List.<Map<String, Object>>of() : res) {
+            Map<String, Object> d = item.containsKey("customDomain") ? map(item.get("customDomain")) : item;
+            if (name.equalsIgnoreCase(text(d, "name"))) {
+                return d;
+            }
+        }
+        return null;
     }
 
     @SuppressWarnings("unchecked")

@@ -11,4 +11,8 @@ public interface WorkshopRepository extends JpaRepository<Workshop, String> {
     List<Workshop> findAllByOrderByStartAtDesc();
 
     List<Workshop> findByStatusIn(Collection<WorkshopStatus> statuses);
+
+    List<Workshop> findByDomainStatus(String domainStatus);
+
+    boolean existsBySubdomainAndIdNot(String subdomain, String id);
 }

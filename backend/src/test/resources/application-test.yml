@@ -19,3 +19,9 @@ gateway:
   krw-per-usd: 1400
 workshop:
   tick: PT1000H
+dns:
+  base-domain: psicompass.test
+  hosted-zone-id: ZTEST
+  aws-access-key-id: test
+  aws-secret-access-key: test
+  reserved: [www, admin]

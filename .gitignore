@@ -23,3 +23,11 @@ node_modules/
 /frontend/dist/
 /backend/build/
 /backend/.gradle/
+
+# 로컬 도구 상태, 인증 정보, 고객 제공 원본
+/.omc/
+.env
+.env.*
+!.env.example
+/docs/intake/competency-studio/
+/examples/competency-studio-complete/

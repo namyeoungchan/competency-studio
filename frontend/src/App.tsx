@@ -26,6 +26,7 @@ export function App() {
   const [view, setView] = useState<View>('workshops');
   const [apps, setApps] = useState<AppVersion[]>([]);
   const [fast, setFast] = useState(false);
+  const [cfg, setCfg] = useState<ws.Settings>({ baseDomain: '', dnsConfigured: false });
 
   useEffect(() => {
     me()
@@ -60,6 +61,13 @@ export function App() {
       live = false;
     };
   }, [selected, list, fail]);
+
+  useEffect(() => {
+    if (!user) return;
+    ws.settings()
+      .then(setCfg)
+      .catch(() => undefined);
+  }, [user]);
 
   // 서버를 만들거나 켜는 중이면 5초, 아니면 30초마다 새로 고친다.
   useEffect(() => {
@@ -103,7 +111,7 @@ export function App() {
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2">
             <Logo />
-            <span className="hidden text-sm font-semibold sm:inline">moco</span>
+            <span className="hidden text-sm font-semibold sm:inline">PSI 워크숍 대시보드</span>
           </div>
           <Segmented
             label="보기"
@@ -157,6 +165,9 @@ export function App() {
                 onAutoSchedule: (v) =>
                   run(current.id, () => ws.setAutoSchedule(current.id, v), v ? '자동 일정 켬' : '자동 일정 끔'),
                 onError: fail,
+                baseDomain: cfg.baseDomain,
+                onSetDomain: (name) =>
+                  run(current.id, () => ws.setDomain(current.id, name), name ? '주소 이름 저장됨' : '주소 뗌'),
               }
             }
           />
@@ -165,9 +176,11 @@ export function App() {
 
       <CreateWorkshop
         open={creating}
+        baseDomain={cfg.baseDomain}
         onClose={() => setCreating(false)}
-        onSubmit={async (w) => {
+        onSubmit={async (w, sub) => {
           const created = await ws.createWorkshop(w);
+          if (sub) await ws.setDomain(created.id, sub).catch(fail);
           setCreating(false);
           setSelected(created.id);
           notify(`${created.title} 등록됨`);

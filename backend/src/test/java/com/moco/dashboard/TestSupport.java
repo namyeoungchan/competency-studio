@@ -69,6 +69,31 @@ public class TestSupport {
         @Override public void resume(String id) { maybeFail(); calls.add("resume " + id); }
 
         @Override public boolean healthy(String url) { return healthy; }
+
+        public final Map<String, String> domains = new java.util.HashMap<>();
+
+        @Override public void addCustomDomain(String id, String name) { calls.add("add-domain " + id + " " + name); domains.putIfAbsent(id + " " + name, "unverified"); }
+
+        @Override public String customDomainStatus(String id, String name) { return domains.get(id + " " + name); }
+
+        @Override public void removeCustomDomain(String id, String name) { calls.add("remove-domain " + id + " " + name); domains.remove(id + " " + name); }
+    }
+
+    /** 가짜 Route 53: 레코드를 메모리에 둔다. */
+    public static class FakeRoute53 implements com.moco.dashboard.dns.Route53Client {
+        public final Map<String, DnsRecord> records = new java.util.LinkedHashMap<>();
+
+        @Override public List<DnsRecord> records(String name) { DnsRecord r = records.get(name); return r == null ? List.of() : List.of(r); }
+
+        @Override public void upsertCname(String name, String target) { records.put(name, new DnsRecord(name, "CNAME", 300, List.of(target))); }
+
+        @Override public void delete(DnsRecord r) { records.remove(r.name()); }
+    }
+
+    @Bean
+    @Primary
+    public FakeRoute53 fakeRoute53() {
+        return new FakeRoute53();
     }
 
     public static class FakeGitHub implements com.moco.dashboard.github.GitHubClient {

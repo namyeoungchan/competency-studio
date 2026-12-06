@@ -15,7 +15,7 @@ RUN ./gradlew --no-daemon bootJar -x test -x checkstyleMain -x checkstyleTest
 FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
-COPY --from=api /src/backend/build/libs/moco-dashboard-0.1.0.jar app.jar
+COPY --from=api /src/backend/build/libs/psi-workshop-dashboard-0.1.0.jar app.jar
 COPY --from=web /src/frontend/dist /app/web
 ENV DASHBOARD_WEB_DIR=file:/app/web/ JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 USER app

@@ -24,10 +24,15 @@ public class WorkshopController {
 
     private final WorkshopService service;
     private final RenderClient render;
+    private final com.moco.dashboard.workshop.application.WorkshopDomains domains;
+    private final com.moco.dashboard.dns.DnsProperties dns;
 
-    public WorkshopController(WorkshopService service, RenderClient render) {
+    public WorkshopController(WorkshopService service, RenderClient render, com.moco.dashboard.workshop.application.WorkshopDomains domains,
+                              com.moco.dashboard.dns.DnsProperties dns) {
         this.service = service;
         this.render = render;
+        this.domains = domains;
+        this.dns = dns;
     }
 
     @GetMapping("/workshops")
@@ -75,6 +80,21 @@ public class WorkshopController {
     @PostMapping("/workshops/{id}/app")
     public WorkshopView assignApp(@PathVariable String id, @Valid @RequestBody AssignApp req, Principal who) {
         return WorkshopView.of(service.assignApp(id, req.appVersionId(), who.getName()));
+    }
+
+    record Domain(@jakarta.validation.constraints.Size(max = 40) String subdomain) {
+    }
+
+    /** 참가 주소 이름 (<이름>.<기본 도메인>). 빈 값이면 뗀다. */
+    @org.springframework.web.bind.annotation.PutMapping("/workshops/{id}/domain")
+    public WorkshopView domain(@PathVariable String id, @Valid @RequestBody Domain req, Principal who) {
+        return WorkshopView.of(domains.assign(id, req.subdomain(), who.getName()));
+    }
+
+    /** 화면에 필요한 설정 (주소 뒤에 붙는 기본 도메인, DNS 연결 가능 여부). */
+    @GetMapping("/settings")
+    public java.util.Map<String, Object> settings() {
+        return java.util.Map.of("baseDomain", dns.baseDomain() == null ? "" : dns.baseDomain(), "dnsConfigured", dns.configured());
     }
 
     @GetMapping("/workshops/{id}/events")

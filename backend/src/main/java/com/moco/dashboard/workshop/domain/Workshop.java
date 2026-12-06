@@ -29,6 +29,9 @@ public class Workshop {
     private String renderUrl;
     private Instant startRequestedAt;
     private Long appVersionId;
+    private String subdomain;
+    private String domainStatus;
+    private String domainNote;
     @Column(updatable = false)
     private Instant createdAt;
     private Instant updatedAt;
@@ -88,6 +91,20 @@ public class Workshop {
         this.updatedAt = now;
     }
 
+    /** 참가 주소 이름을 바꾼다. 연결 상태는 지운다(새로 연결해야 함). */
+    public void setSubdomain(String subdomain, Instant now) {
+        this.subdomain = subdomain;
+        this.domainStatus = null;
+        this.domainNote = null;
+        this.updatedAt = now;
+    }
+
+    public void domain(String status, String note, Instant now) {
+        this.domainStatus = status;
+        this.domainNote = note == null || note.length() <= 200 ? note : note.substring(0, 200);
+        this.updatedAt = now;
+    }
+
     public void setAutoSchedule(boolean autoSchedule, Instant now) {
         this.autoSchedule = autoSchedule;
         this.updatedAt = now;
@@ -107,6 +124,9 @@ public class Workshop {
     public String getRenderUrl() { return renderUrl; }
     public Instant getStartRequestedAt() { return startRequestedAt; }
     public Long getAppVersionId() { return appVersionId; }
+    public String getSubdomain() { return subdomain; }
+    public String getDomainStatus() { return domainStatus; }
+    public String getDomainNote() { return domainNote; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

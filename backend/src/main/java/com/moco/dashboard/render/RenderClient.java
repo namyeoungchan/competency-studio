@@ -23,4 +23,13 @@ public interface RenderClient {
     void resume(String serviceId);
 
     boolean healthy(String url);
+
+    /** 서비스에 커스텀 도메인을 붙인다. 이미 붙어 있으면 그대로 둔다. */
+    void addCustomDomain(String serviceId, String name);
+
+    /** 커스텀 도메인 인증 상태 ("verified", "unverified"). 없으면 null. 인증이 안 됐으면 다시 확인을 요청한다. */
+    String customDomainStatus(String serviceId, String name);
+
+    /** 커스텀 도메인을 뗀다. 없으면 아무것도 하지 않는다. */
+    void removeCustomDomain(String serviceId, String name);
 }

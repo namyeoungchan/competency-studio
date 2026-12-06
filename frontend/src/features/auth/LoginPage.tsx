@@ -5,8 +5,8 @@ import { login, type Me } from './api';
 
 export function Logo() {
   return (
-    <span className="grid size-7 place-items-center rounded-lg bg-zinc-900 text-[13px] font-bold text-white dark:bg-white dark:text-zinc-900">
-      m
+    <span className="grid size-7 place-items-center rounded-lg bg-zinc-900 text-[10px] font-bold text-white dark:bg-white dark:text-zinc-900">
+      PSI
     </span>
   );
 }
@@ -35,7 +35,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
       <form onSubmit={submit} className="grid w-full max-w-sm gap-6">
         <div className="grid justify-items-center gap-3 text-center">
           <Logo />
-          <h1 className="text-xl font-semibold tracking-tight">moco 운영 콘솔</h1>
+          <h1 className="text-xl font-semibold tracking-tight">PSI 워크숍 대시보드</h1>
         </div>
         <div className="grid gap-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
           <Field label="이메일">

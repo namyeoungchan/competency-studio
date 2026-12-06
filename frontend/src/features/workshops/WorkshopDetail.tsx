@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { cx } from '../../shared/cx';
 import { range, stamp, won } from '../../shared/format';
-import { ArrowLeftIcon, ExternalIcon, RefreshIcon } from '../../shared/icons';
-import { Button, Card, CopyButton, Switch, Tabs, inputClass } from '../../shared/ui';
+import { ArrowLeftIcon, RefreshIcon } from '../../shared/icons';
+import { Button, Card, Switch, Tabs, inputClass } from '../../shared/ui';
 import type { AppVersion } from '../apps/api';
 import { CodesPanel } from '../gateway/CodesPanel';
 import { UsagePanel } from '../gateway/UsagePanel';
 import type { Workshop, WorkshopEvent } from './api';
+import { AddressRow } from './AddressRow';
 import { StatusBadge } from './StatusBadge';
+import { planOf } from './plans';
 import { FLOW, STATUS, actions, nextAction } from './status';
 
 export type DetailProps = {
@@ -21,6 +23,8 @@ export type DetailProps = {
   onStop: () => void;
   onAutoSchedule: (v: boolean) => void;
   onError: (e: unknown) => void;
+  onSetDomain: (name: string) => void;
+  baseDomain: string;
   onBack: () => void;
 };
 
@@ -129,22 +133,13 @@ export function WorkshopDetail(p: DetailProps) {
           <dl className="-my-3 divide-y divide-zinc-100 dark:divide-zinc-800">
             <Row label="일정">{range(w.startAt, w.endAt)}</Row>
             <Row label="참가 주소">
-              {w.renderUrl ? (
-                <div className="flex min-w-0 items-center gap-1">
-                  <a
-                    href={w.renderUrl}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="inline-flex min-w-0 items-center gap-1 font-medium underline-offset-4 hover:underline"
-                  >
-                    <span className="truncate">{w.renderUrl.replace(/^https:\/\//, '')}</span>
-                    <ExternalIcon className="size-3.5 shrink-0 text-zinc-400" />
-                  </a>
-                  <CopyButton value={w.renderUrl} label="주소 복사" />
-                </div>
-              ) : (
-                <span className="text-zinc-400">서버를 만들면 생깁니다</span>
-              )}
+              <AddressRow
+                key={w.subdomain ?? ''}
+                w={w}
+                baseDomain={p.baseDomain}
+                busy={p.busy}
+                onSave={p.onSetDomain}
+              />
             </Row>
             <Row label="앱">
               <select
@@ -174,8 +169,21 @@ export function WorkshopDetail(p: DetailProps) {
               {w.participantsPlanned}명 · {won(w.budgetKrw)}
             </Row>
             <Row label="서버">
-              <span className="font-mono text-xs text-zinc-500">
-                {w.renderServiceId ?? '—'} · {w.plan}
+              <span className="grid gap-0.5">
+                <span>
+                  {planOf(w.plan)?.label ?? w.plan}
+                  <span className="text-zinc-500">
+                    {' '}
+                    · {planOf(w.plan)?.spec} · 동시 약 {planOf(w.plan)?.people}명 ·{' '}
+                    {planOf(w.plan)?.usdMonth ? `$${planOf(w.plan)?.usdMonth}/월` : '무료'}
+                  </span>
+                </span>
+                {w.participantsPlanned > (planOf(w.plan)?.people ?? Infinity) && (
+                  <span className="text-xs font-medium text-amber-600">
+                    예상 인원 {w.participantsPlanned}명보다 작은 사양
+                  </span>
+                )}
+                <span className="font-mono text-xs text-zinc-400">{w.renderServiceId ?? '서버 없음'}</span>
               </span>
             </Row>
           </dl>

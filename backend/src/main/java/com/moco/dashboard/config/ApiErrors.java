@@ -56,6 +56,11 @@ public class ApiErrors {
         return body(HttpStatus.BAD_GATEWAY, "upstream_failed", "외부 API 응답 " + e.getStatusCode().value());
     }
 
+    @ExceptionHandler(com.moco.dashboard.dns.DnsException.class)
+    ResponseEntity<Map<String, String>> dns(com.moco.dashboard.dns.DnsException e) {
+        return body(HttpStatus.BAD_GATEWAY, "dns_failed", "DNS: " + e.getMessage());
+    }
+
     @ExceptionHandler(RenderException.class)
     ResponseEntity<Map<String, String>> render(RenderException e) {
         String code = e.status() == 402 ? "render_payment_required" : e.status() == 403 ? "render_forbidden" : "render_failed";
