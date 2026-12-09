@@ -60,6 +60,19 @@ h3 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
 @media (max-width: 640px) { .steps div:not(.now) span { display: none; } }
 .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .facts span { background: var(--soft); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; }
+.cost { display: grid; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.cost-head, .cost-row > summary, .cost-total { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px 56px; gap: 8px; align-items: center; padding: 10px 12px; }
+.cost-head { background: var(--soft); }
+.cost-row { border-top: 1px solid var(--line); }
+.cost-row > summary { cursor: pointer; list-style: none; font-size: 13.5px; }
+.cost-row > summary::-webkit-details-marker { display: none; }
+.cost-row .body { padding: 0 12px 12px; display: grid; gap: 8px; white-space: pre-line; }
+.cost-row ul { margin: 4px 0 0; padding-left: 18px; white-space: normal; }
+.cost-total { border-top: 1px solid var(--line); font-size: 13.5px; font-weight: 600; }
+.cn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.good { color: var(--good); } .bad { color: var(--critical); }
+@media (max-width: 520px) { .cost-head, .cost-row > summary, .cost-total { grid-template-columns: minmax(0, 1fr) 66px 66px 44px; padding: 10px; } }
 .banner { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: 13.5px; margin-top: 16px; }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: s .8s linear infinite; flex: none; }
 @keyframes s { to { transform: rotate(360deg); } }
@@ -246,9 +259,43 @@ function renderDetail(v) {
   const active = document.activeElement;
   const keep = active && box.contains(active) && active.tagName !== 'BUTTON' && active.closest('label.f') ? [...box.querySelectorAll('label.f input, label.f textarea')].indexOf(active) : -1;
   const open = new Set([...box.querySelectorAll('details[open] .t')].map(x => x.firstChild?.textContent));
-  box.replaceChildren(head, list, plan || '', log || '');
+  box.replaceChildren(head, costView(v.cost) || '', list, plan || '', log || '');
   box.querySelectorAll('details').forEach(d => { if (open.has(d.querySelector('.t')?.firstChild?.textContent)) d.open = true; });
   if (keep >= 0) { const el = box.querySelectorAll('label.f input, label.f textarea')[keep]; el?.focus(); }
+}
+const won = n => `${Number(n).toLocaleString('ko-KR', { maximumFractionDigits: n < 100 ? 1 : 0 })}원`;
+// 기능별 회당 AI 비용: 변환 전(원본 그대로 게이트웨이에 보냈을 때)과 변환 후. 단가는 스튜디오 게이트웨이와 같은 값.
+function costView(c) {
+  if (!c || (!c.before && !c.after)) return null;
+  const b = c.before, a = c.after, ref = a || b;
+  const ids = [...new Set([...(b?.features || []), ...(a?.features || [])].map(f => f.id))];
+  const find = (r, id) => r?.features?.find(f => f.id === id);
+  const cut = (x, y) => x && y && x.krw > 0 ? Math.round((1 - y.krw / x.krw) * 100) : null;
+  const delta = (x, y) => { const p = cut(x, y); return p === null ? h('span', { class: 'muted', text: '—' }) : h('b', { class: p > 0 ? 'good' : p < 0 ? 'bad' : 'muted', text: p > 0 ? `−${p}%` : p < 0 ? `+${-p}%` : '0%' }); };
+  const rows = ids.map(id => {
+    const x = find(b, id), y = find(a, id), f = y || x;
+    const tips = [...(x?.suggestions || [])], done = y?.changes || [];
+    return h('details', { class: 'cost-row' },
+      h('summary', {},
+        h('span', { class: 'cn' }, h('b', { text: f.name }), h('span', { class: 'small muted', text: ` ${f.file ? f.file + (f.line ? ':' + f.line : '') : ''}` })),
+        h('span', { class: 'num', text: x ? won(x.krw) : '—' }), h('span', { class: 'num', text: y ? won(y.krw) : '—' }), h('span', { class: 'num' }, delta(x, y))),
+      h('div', { class: 'body small' },
+        h('div', { class: 'muted', text: [x && `변환 전: 고정 지시 ${x.systemTokens.toLocaleString()} · 입력 ${x.inputTokens.toLocaleString()} · 출력 ${x.outputTokens.toLocaleString()}토큰 · 최악 ${won(x.worstKrw)}`,
+          y && `변환 후: 고정 지시 ${y.systemTokens.toLocaleString()}${y.cached ? '(캐시)' : ''} · 입력 ${y.inputTokens.toLocaleString()} · 출력 ${y.outputTokens.toLocaleString()}토큰 · 최악 ${won(y.worstKrw)}`,
+          `참가자 1명이 ${f.callsPerParticipant}회 호출`].filter(Boolean).join('\n') }),
+        done.length ? h('div', {}, h('b', { text: '바꾼 것' }), h('ul', {}, done.map(t => h('li', { text: t })))) : null,
+        tips.length ? h('div', {}, h('b', { text: a ? '개선 방법 (변환 전 기준)' : '개선 방법' }), h('ul', {}, tips.map(t => h('li', { text: t })))) : null));
+  });
+  const total = (r, k) => r ? won(r[k]) : '—';
+  const pct = b && a && b.perParticipantKrw > 0 ? Math.round((1 - a.perParticipantKrw / b.perParticipantKrw) * 100) : null;
+  return h('div', { class: 'pad', style: 'border-top:1px solid var(--line)' },
+    h('h3', { text: `AI 비용 — 기능별 회당 예상${pct !== null ? ` · 참가자 1명 기준 ${pct >= 0 ? pct + '% 절감' : -pct + '% 증가'}` : ''}` }),
+    h('div', { class: 'cost' },
+      h('div', { class: 'cost-head small muted' }, h('span', { text: '기능' }), h('span', { class: 'num', text: '변환 전' }), h('span', { class: 'num', text: '변환 후' }), h('span', { class: 'num', text: '변화' })),
+      ...rows,
+      h('div', { class: 'cost-total' }, h('span', { text: '참가자 1명' }), h('span', { class: 'num', text: total(b, 'perParticipantKrw') }), h('span', { class: 'num', text: total(a, 'perParticipantKrw') }), h('span', {})),
+      h('div', { class: 'cost-total' }, h('span', { text: `워크숍 전체 (${ref.participants}명)` }), h('span', { class: 'num', text: total(b, 'workshopKrw') }), h('span', { class: 'num', text: total(a, 'workshopKrw') }), h('span', {}))),
+    h('p', { class: 'small muted', style: 'margin:10px 0 0', text: `${ref.model} · effort ${ref.effort} · $1=${ref.krwPerUsd}원 · 토큰은 코드에서 추정(±30%), 출력은 사고 토큰 포함 예상치. 캐시는 ${ref.minutes}분 동안 고르게 호출되고 5분마다 한 번 새로 쓴다고 가정. 실제 요금은 스튜디오 사용량 탭에서 확인.` }));
 }
 const guessId = name => (String(name || '').toLowerCase().replace(/\.zip$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '').slice(0, 40) || 'workshop-app');
 async function download() {
@@ -265,7 +312,7 @@ async function refresh() {
     renderJobs(list);
     if (!current) return;
     const v = await api('GET', `/api/jobs/${current}`);
-    const sig = JSON.stringify([v.stage, v.findings?.length, v.log?.length, v.outputs, v.check]);
+    const sig = JSON.stringify([v.stage, v.findings?.length, v.log?.length, v.outputs, v.check, v.cost?.updatedAt]);
     const typing = document.activeElement?.closest?.('label.f');
     if (sig !== last || !typing) { if (sig !== last || !document.getElementById('detail').querySelector('.pad')) renderDetail(v); last = sig; }
   } catch (e) { document.getElementById('uploadErr').textContent = e.message; }

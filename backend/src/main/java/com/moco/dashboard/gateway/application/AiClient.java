@@ -8,7 +8,7 @@ public interface AiClient {
     record Message(String role, String content) {
     }
 
-    record Request(String model, String system, List<Message> messages, int maxTokens, String effort) {
+    record Request(String model, String system, List<Message> messages, int maxTokens, String effort, boolean cacheSystem) {
     }
 
     record Result(String text, String model, String stopReason, long inputTokens, long outputTokens,

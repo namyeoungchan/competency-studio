@@ -74,7 +74,7 @@ public/…             브라우저로 내려가는 파일 (moco.json static으�
 | 호출 | 동작 |
 |---|---|
 | `POST /v1/sessions` `{ code }` | 참가 코드 확인 → `{ token, participant: { code, day }, expiresAt }`. 틀리면 `invalid_code` |
-| `POST /v1/ai/messages` `{ system?, messages, maxTokens, format?, schema?, label }` | 마스킹 → 예산·대기열 → Anthropic 호출 → (json이면) 스키마 검증 → 참가자·앱·label별 사용량 기록 → `{ text, json, usage }` |
+| `POST /v1/ai/messages` `{ system?, messages, maxTokens, format?, schema?, label, cache? }` | 마스킹 → 예산·대기열 → Anthropic 호출 → (json이면) 스키마 검증 → 참가자·앱·label별 사용량 기록 → `{ text, json, usage }`. `cache: true`면 system을 5분 캐시에 올린다(다시 읽으면 system 입력 요금 1/20, 처음 쓸 때 1.25배). 고정 지시만 system에 두고 호출마다 달라지는 입력은 messages에 둘 때만 켠다 |
 | `POST /v1/ai/count_tokens` | 호출 전 토큰 확인 |
 | `GET·PUT·DELETE /v1/data/<collection>/<id>`, `GET /v1/data/<collection>` | 저장. 범위는 워크숍 × 앱 × 참가 코드. 문자열은 저장 전 마스킹. 문서 256KB 이하 |
 | `POST /v1/forms/<form>/submit`, `GET /v1/forms/<form>/results` | 설문·투표 |

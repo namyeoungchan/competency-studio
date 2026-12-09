@@ -149,9 +149,24 @@ class GatewayTest {
         ai.next = new AiClient.Result("```json\n{\"items\":[1,2]}\n```", "claude-opus-5-5", "end_turn", 100, 50, 0, 0);
         mvc.perform(gw(post("/v1/ai/messages"), t, s).content(req)).andExpect(status().isOk()).andExpect(jsonPath("$.json.items[1]").value(2));
         assertThat(ai.requests.get(0).system()).contains("JSON Schema");
+        assertThat(ai.requests.get(0).cacheSystem()).isFalse();
         ai.next = new AiClient.Result("{\"items\":[1]}", "claude-opus-5-5", "end_turn", 100, 50, 0, 0);
         mvc.perform(gw(post("/v1/ai/messages"), t, s).content(req)).andExpect(status().is(422)).andExpect(jsonPath("$.code").value("output_invalid"));
         assertThat(usage.count()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("cache: true면 system을 캐시에 올리도록 넘기고, 캐시 읽기·쓰기 토큰도 요금에 넣음")
+    void cacheSystem() throws Exception {
+        String t = openWorkshop("ws-a", 10_000);
+        String s = session(t, codes.issue("ws-a", 1, "ops").get(0).getCode());
+        String req = "{\"system\":\"고정 지시\",\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"maxTokens\":500,\"label\":\"ideas\",\"cache\":true}";
+        ai.next = new AiClient.Result("ok", "claude-opus-5-5", "end_turn", 100, 50, 2000, 0);
+        mvc.perform(gw(post("/v1/ai/messages"), t, s).content(req)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.usage.cacheReadTokens").value(2000));
+        assertThat(ai.requests.get(0).cacheSystem()).isTrue();
+        // (100 × 4 + 50 × 20 + 2000 × 0.20) / 100만 USD × 1400 = 2.52원
+        assertThat(usage.findAll().get(0).getCostKrw()).isEqualByComparingTo("2.52");
     }
 
     @Test

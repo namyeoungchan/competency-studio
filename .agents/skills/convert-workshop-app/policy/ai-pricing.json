@@ -1,0 +1,48 @@
+{
+  "source": "backend/src/main/resources/application.yml (gateway) — scripts/sync_skill_vendor.py가 만든다",
+  "unit": "USD / 100만 토큰",
+  "model": "claude-opus-5-5",
+  "effort": "low",
+  "maxTokens": 8000,
+  "krwPerUsd": 1400.0,
+  "cacheMinTokens": 512,
+  "cacheTtlMinutes": 5,
+  "prices": {
+    "claude-opus-5-5": {
+      "input": 4.0,
+      "output": 20.0,
+      "cacheRead": 0.2,
+      "cacheWrite": 5.0
+    },
+    "claude-opus-5": {
+      "input": 5.0,
+      "output": 25.0,
+      "cacheRead": 0.5,
+      "cacheWrite": 6.25
+    },
+    "claude-opus-4-8": {
+      "input": 5.0,
+      "output": 25.0,
+      "cacheRead": 0.5,
+      "cacheWrite": 6.25
+    },
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cacheRead": 0.2,
+      "cacheWrite": 2.5
+    },
+    "claude-haiku-5-5": {
+      "input": 0.1,
+      "output": 0.5,
+      "cacheRead": 0.01,
+      "cacheWrite": 0.125
+    },
+    "claude-fable-5-1": {
+      "input": 10.0,
+      "output": 50.0,
+      "cacheRead": 0.25,
+      "cacheWrite": 12.5
+    }
+  }
+}

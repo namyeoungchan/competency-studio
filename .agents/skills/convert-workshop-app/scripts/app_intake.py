@@ -8,6 +8,8 @@
   python3 <skill>/scripts/app_intake.py add-finding <job> --severity high --title ... [--file f --line n --detail ... --fix ... --no-fix]
   python3 <skill>/scripts/app_intake.py stage <job> <stage> [--note ...]
   python3 <skill>/scripts/app_intake.py log <job> <message>
+  python3 <skill>/scripts/app_intake.py cost <job> --stage before|after <features.json> [--participants 30 --minutes 60]
+                                                               AI 기능별 회당 예상 비용 (scripts/ai_cost.py) → 대시보드
   python3 <skill>/scripts/app_intake.py package <job> <app-dir>  container_check, then out/<id>-<version>.zip
 
 Works from any folder. Jobs live in ./.app-intake (or APP_INTAKE_DIR), which ignores itself for git.
@@ -33,12 +35,13 @@ from urllib.parse import unquote
 
 SKILL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL / "scripts"))
+import ai_cost  # noqa: E402
 import app_check as ac  # noqa: E402
 import container_check as cc  # noqa: E402
 
 WORK = Path(os.environ.get("APP_INTAKE_DIR") or Path.cwd() / ".app-intake").resolve()
 PAGE = SKILL / "assets/dashboard.html"
-STUDIO_URL = os.environ.get("MOCO_STUDIO_URL", "https://moco-dashboard.onrender.com")
+STUDIO_URL = os.environ.get("MOCO_STUDIO_URL", "https://psi-workshop-dashboard.onrender.com")
 MAX_UPLOAD = 60 * 1024 * 1024
 MAX_FILES = 5000
 STAGES = ["uploaded", "scanned", "reviewing", "reviewed", "planned", "converting", "checking", "done", "failed"]
@@ -342,6 +345,7 @@ def job_view(job: str) -> dict:
     st = read_json(d / "state.json", {})
     outs = sorted(p.name for p in (d / "out").glob("*.zip"))
     return {**st, "findings": read_json(d / "findings.json", []), "plan": read_json(d / "plan.json"), "outputs": outs,
+            "cost": read_json(d / "cost.json"),
             "paths": {"src": str(d / "src"), "app": str(d / "app"), "out": str(d / "out")}}
 
 
@@ -555,6 +559,30 @@ def cmd_log(a):
     write_json(d / "state.json", st)
 
 
+def cmd_cost(a):
+    """기능별 회당 비용을 계산해 cost.json에 넣는다. before에는 개선 제안을 붙이고, after가 있으면 기능 id로 맞춰 비교한다."""
+    d = job_dir(a.job)
+    path = Path(a.file).resolve()
+    cost = read_json(d / "cost.json") or {}
+    participants = a.participants or cost.get("participants") or 30
+    minutes = a.minutes or cost.get("minutes") or 60
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        r = ai_cost.compute(doc, path.parent, participants, minutes, a.stage == "before")
+    except (ValueError, json.JSONDecodeError, OSError) as e:
+        raise SystemExit(f"오류: {e}")
+    cost.update({a.stage: r, "participants": participants, "minutes": minutes, "updatedAt": now()})
+    other = "after" if a.stage == "before" else "before"
+    if other in cost and (cost[other].get("participants"), cost[other].get("minutes")) != (participants, minutes):
+        raise SystemExit(f"{other}와 참가자 수·시간이 다름 — 같은 --participants/--minutes로 다시 계산")
+    write_json(d / "cost.json", cost)
+    st = read_json(d / "state.json", {})
+    label = "변환 전" if a.stage == "before" else "변환 후"
+    st.setdefault("log", []).append({"at": now(), "text": f"AI 비용 ({label}) 기능 {len(r['features'])}개 · 참가자 1명 {r['perParticipantKrw']:,.1f}원"})
+    write_json(d / "state.json", st)
+    print(ai_cost.table(r))
+
+
 def cmd_package(a):
     d = job_dir(a.job)
     app = Path(a.app).resolve()
@@ -620,6 +648,13 @@ def main():
     s.add_argument("job")
     s.add_argument("message")
     s.set_defaults(fn=cmd_log)
+    s = sub.add_parser("cost")
+    s.add_argument("job")
+    s.add_argument("file")
+    s.add_argument("--stage", choices=["before", "after"], required=True)
+    s.add_argument("--participants", type=int)
+    s.add_argument("--minutes", type=int)
+    s.set_defaults(fn=cmd_cost)
     s = sub.add_parser("package")
     s.add_argument("job")
     s.add_argument("app")

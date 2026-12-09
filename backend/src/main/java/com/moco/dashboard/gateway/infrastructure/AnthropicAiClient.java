@@ -5,15 +5,18 @@ import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicServiceException;
+import com.anthropic.models.beta.messages.BetaCacheControlEphemeral;
 import com.anthropic.models.beta.messages.BetaMessage;
 import com.anthropic.models.beta.messages.BetaOutputConfig;
 import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.BetaTextBlock;
+import com.anthropic.models.beta.messages.BetaTextBlockParam;
 import com.anthropic.models.beta.messages.MessageCountTokensParams;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.moco.dashboard.gateway.application.AiClient;
 import com.moco.dashboard.gateway.application.GatewayProperties;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
@@ -45,8 +48,13 @@ public class AnthropicAiClient implements AiClient {
         MessageCreateParams.Builder b = MessageCreateParams.builder()
                 .model(r.model())
                 .maxTokens(r.maxTokens())
-                .system(r.system())
                 .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(r.effort())).build());
+        if (r.cacheSystem()) {
+            b.systemOfBetaTextBlockParams(List.of(BetaTextBlockParam.builder().text(r.system())
+                    .cacheControl(BetaCacheControlEphemeral.builder().build()).build()));
+        } else {
+            b.system(r.system());
+        }
         if (FALLBACK_MODELS.contains(r.model())) {
             b.addBeta("server-side-fallback-2026-07-01").putAdditionalBodyProperty("fallbacks", JsonValue.from("default"));
         }

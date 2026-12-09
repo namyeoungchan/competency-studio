@@ -135,7 +135,7 @@ public class GatewayService {
                     + (req.system() == null || req.system().isBlank() ? "" : "\n\n" + masking.apply(req.system()));
             List<AiClient.Message> messages = req.messages().stream()
                     .map(m -> new AiClient.Message(m.role(), masking.apply(m.content()))).toList();
-            request = new AiClient.Request(props.model(), system, messages, maxTokens, props.effort());
+            request = new AiClient.Request(props.model(), system, messages, maxTokens, props.effort(), Boolean.TRUE.equals(req.cache()));
         } catch (RuntimeException e) {
             throw new GatewayException(500, "masking_failed", "마스킹에 실패해 보내지 않음");
         }
@@ -204,7 +204,7 @@ public class GatewayService {
         String system = GUARD + (req.system() == null ? "" : "\n\n" + masking.apply(req.system()));
         List<AiClient.Message> messages = req.messages().stream().map(m -> new AiClient.Message(m.role(), masking.apply(m.content()))).toList();
         try {
-            return Map.of("inputTokens", ai.countTokens(new AiClient.Request(props.model(), system, messages, maxTokens, props.effort())));
+            return Map.of("inputTokens", ai.countTokens(new AiClient.Request(props.model(), system, messages, maxTokens, props.effort(), false)));
         } catch (AiClient.AiException e) {
             throw new GatewayException(502, "upstream_failed", e.getMessage());
         }
